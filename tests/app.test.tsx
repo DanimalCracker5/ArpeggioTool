@@ -20,6 +20,17 @@ describe("key selection", () => {
     render(<App />);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("B minor");
     expect(cardNames()).toEqual(["Bm", "C♯dim", "D", "Em", "F♯m", "G", "A"]);
+    // The degree row spells out major/minor/dim for every chord.
+    const row = screen.getByRole("list", { name: /The 7 chords of B minor/ });
+    expect(within(row).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
+      "i: Bm, minor",
+      "ii°: C♯dim, dim",
+      "III: D, major",
+      "iv: Em, minor",
+      "v: F♯m, minor",
+      "VI: G, major",
+      "VII: A, major",
+    ]);
   });
 
   it("keeps the circle and the strip in sync", () => {
@@ -68,9 +79,15 @@ describe("chord details", () => {
     fireEvent.click(screen.getByRole("button", { name: /^i, Bm, minor/ }));
     const sheet = screen.getByRole("dialog", { name: "Bm chord" });
     expect(within(sheet).getByRole("heading", { level: 2 }).textContent).toContain("Bm");
-    // Beginner mode explains there is no open Bm and shows the 4-string shape.
+    // Beginner mode explains there is no open Bm and teaches the barre at fret 2.
     expect(within(sheet).getByText(/no open-position Bm/)).toBeTruthy();
-    expect(within(sheet).getAllByRole("img", { name: /Am shape, top 4 strings\. E: muted, A: muted, D: fret 4, G: fret 4, B: fret 3, e: fret 2/ }).length).toBeGreaterThan(0);
+    expect(within(sheet).getAllByRole("img", { name: /Am-shape barre\. E: muted, A: fret 2, D: fret 4, G: fret 4, B: fret 3, e: fret 2/ }).length).toBeGreaterThan(0);
+    expect(within(sheet).getByText("Easier version")).toBeTruthy();
+
+    // The arpeggio view colors every chord tone on the neck.
+    fireEvent.click(within(sheet).getByRole("button", { name: "Arpeggio" }));
+    expect(within(sheet).getByRole("img", { name: /Bm arpeggio: every B, D, F♯ up to fret 15/ })).toBeTruthy();
+    fireEvent.click(within(sheet).getByRole("button", { name: "This shape" }));
 
     fireEvent.change(within(sheet).getByRole("slider", { name: "Bm proficiency" }), { target: { value: "4" } });
     expect(within(sheet).getByText("4/5 · Comfortable")).toBeTruthy();

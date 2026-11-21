@@ -52,13 +52,19 @@ drawing anything.
 
 ## Beginner mode
 
-Beginner mode shows the easiest *accurate* shape. Shapes are scored on barres,
-fingers, hand span, muted inner strings and neck position, with a small penalty
-for inversions and incomplete shapes. When a chord has no open-position shape
-(B♭, Bm, F♯m, F…), the app says so plainly and offers the easiest verified
-alternative (e.g. Bm → `xx4432`, F♯ in the bass) plus the full barre as the
-"next step" (Bm → `x24432`). It never labels a different chord as an easy
-substitute.
+Beginner mode teaches, in order of preference:
+
+1. an open chord, when one exists (C, G, D, A, E, Am, Em, Dm…);
+2. otherwise the real barre chord in root position, low on the neck
+   (F → `133211`, Bm → `x24432`, B♭ → `x13331`). Cut-down shortcuts such as
+   `xx3211` for F or `xx4432` for Bm are offered only as a labelled "Easier
+   version", never presented as the chord itself;
+3. otherwise (diminished and other chords with no barre form) the easiest
+   verified shape, scored on barres, fingers, hand span, muted inner strings and
+   neck position.
+
+The app always says plainly when a chord has no open-position shape, and it never
+labels a different chord as an easy substitute.
 
 ## Tests
 

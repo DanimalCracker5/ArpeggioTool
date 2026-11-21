@@ -97,3 +97,13 @@ export function playNote(midi: number): void {
 export function playSequence(chords: readonly (readonly number[])[], beat = 0.9): void {
   chords.forEach((midis, i) => strum(midis, { delay: i * beat }));
 }
+
+/** Play the notes one at a time, low to high and back down: an arpeggio. */
+export function arpeggiate(midis: readonly number[], gap = 0.2): void {
+  const audio = context();
+  if (!audio || !midis.length) return;
+  const up = [...new Set(midis)].sort((a, b) => a - b);
+  const sequence = [...up, ...up.slice(0, -1).reverse()];
+  const start = audio.currentTime + 0.03;
+  sequence.forEach((midi, i) => playAt(audio, midi, start + i * gap, 0.36));
+}

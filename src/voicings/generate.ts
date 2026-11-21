@@ -245,48 +245,72 @@ function beginnerScore(v: Voicing): number {
 
 export interface BeginnerChoice {
   primary: Voicing | null;
-  /** Up to two more shapes: other easy shapes, then the full barre as a next step. */
+  /** Up to two more shapes, each with a short role ("Easier version", "Next step"…). */
   alternates: Voicing[];
+  /** Short caption per shape id, for the shape picker. */
+  roles: Record<string, string>;
   hasOpenShape: boolean;
-  /** Plain explanation when the easiest accurate shape is not an open chord. */
+  /** Plain explanation when the chord has no open-position shape. */
   note: string | null;
 }
 
+const FINGER_WORD = ["", "index finger", "middle finger", "ring finger", "little finger"];
+
+/**
+ * The shape Beginner mode teaches.
+ *
+ * 1. An open chord, if one exists.
+ * 2. Otherwise the real barre chord in root position, low on the neck
+ *    (F = 133211, Bm = x24432). Cut-down shortcuts such as xx3211 are offered
+ *    as an "easier version", never presented as the chord itself.
+ * 3. Otherwise (diminished and other compact chords) the easiest verified shape.
+ */
 export function beginnerChoice(chord: Chord, chordLabel: string): BeginnerChoice {
   const all = voicingsFor(chord);
   const minStrings = chord.quality === "5" ? 2 : 4;
   const full = all.filter((v) => v.kind !== "triad" && v.stringCount >= minStrings);
   const byScore = (list: Voicing[]) => [...list].sort((a, b) => beginnerScore(a) - beginnerScore(b));
   const open = byScore(full.filter((v) => v.kind === "open" || (v.kind === "power" && v.frets.includes(0))));
+  const barres = byScore(full.filter((v) => v.kind === "barre" && v.inversion === "root" && v.complete && v.baseFret <= 7));
   const ranked = byScore(full.length ? full : all);
-  const primary = open[0] ?? ranked[0] ?? null;
-  if (!primary) return { primary: null, alternates: [], hasOpenShape: false, note: null };
+  const primary = open[0] ?? barres[0] ?? ranked[0] ?? null;
+  if (!primary) return { primary: null, alternates: [], roles: {}, hasOpenShape: false, note: null };
 
+  const roles: Record<string, string> = {};
   const alternates: Voicing[] = [];
-  for (const v of open.slice(1)) if (alternates.length < 1 && v.difficulty <= 2) alternates.push(v);
-  const nextStep = byScore(full.filter((v) => v.kind === "barre" && v.inversion === "root" && v.id !== primary.id))[0];
-  if (nextStep && !alternates.some((a) => a.id === nextStep.id)) alternates.push(nextStep);
-  for (const v of ranked) {
-    if (alternates.length >= 2) break;
-    if (v.id !== primary.id && !alternates.some((a) => a.id === v.id) && v.difficulty <= 3) alternates.push(v);
-  }
+  const add = (v: Voicing | undefined, role: string) => {
+    if (!v || v.id === primary.id || alternates.some((a) => a.id === v.id) || alternates.length >= 2) return;
+    alternates.push(v);
+    roles[v.id] = role;
+  };
 
   let note: string | null = null;
-  if (!open.length) {
-    const parts = [`There's no open-position ${chordLabel} in standard tuning.`];
-    if (primary.kind === "partial" || primary.stringCount < 5) {
-      parts.push(
-        primary.inversion === "root"
-          ? `The easiest accurate version uses ${primary.stringCount} strings.`
-          : `The easiest accurate version uses ${primary.stringCount} strings, with the ${primary.bass.degree === "5" ? "5th" : primary.bass.degree} in the bass.`,
-      );
-    } else if (primary.barres.length) {
-      parts.push("The simplest accurate shape needs a barre.");
-    }
-    if (nextStep && nextStep.id !== primary.id) parts.push(`The full barre at fret ${nextStep.baseFret} is the next step.`);
-    note = parts.join(" ");
+  if (open.length) {
+    roles[primary.id] = "Start here";
+    add(open.slice(1).find((v) => v.difficulty <= 2), "Also open");
+    add(byScore(full.filter((v) => v.kind === "barre" && v.inversion === "root"))[0], "Barre version");
+  } else if (primary.kind === "barre") {
+    roles[primary.id] = "Barre chord";
+    const shortcut = ranked.find((v) => v.stringCount < primary.stringCount && v.difficulty < primary.difficulty && v.baseFret <= 7);
+    add(shortcut, "Easier version");
+    add(barres[1], "Higher up");
+    const barre = primary.barres[0];
+    note = [
+      `There's no open-position ${chordLabel}, so it's played as a barre chord: your ${FINGER_WORD[barre?.finger ?? 1]} lies across fret ${barre?.fret ?? primary.baseFret}.`,
+      shortcut
+        ? `If the barre is hard at first, the ${shortcut.stringCount}-string "easier version" is a stepping stone, but it isn't the full chord shape.`
+        : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+  } else {
+    roles[primary.id] = "Easiest";
+    for (const v of ranked) add(v.difficulty <= 3 ? v : undefined, "Also try");
+    note = `There's no open-position ${chordLabel} in standard tuning. This is the easiest accurate shape${
+      primary.inversion === "root" ? "" : `, with the ${primary.bass.degree === "5" ? "5th" : primary.bass.degree} in the bass`
+    }.`;
   }
-  return { primary, alternates: alternates.slice(0, 2), hasOpenShape: open.length > 0, note };
+  return { primary, alternates, roles, hasOpenShape: open.length > 0, note };
 }
 
 /** Every fret (0–maxFret) on every string where a chord tone sounds. */

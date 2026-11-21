@@ -21,9 +21,13 @@ export function Sheet({ open, onClose, label, children, className }: Props) {
   useEffect(() => {
     if (!open) return;
     returnFocus.current = document.activeElement as HTMLElement | null;
+    // Lock page scroll behind the sheet (iOS needs it on <html> as well as <body>).
     const body = document.body;
+    const root = document.documentElement;
     const prev = body.style.overflow;
+    const prevRoot = root.style.overflow;
     body.style.overflow = "hidden";
+    root.style.overflow = "hidden";
     const t = window.setTimeout(() => panel.current?.querySelector<HTMLElement>(".sheet-close")?.focus({ preventScroll: true }), 30);
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -32,6 +36,7 @@ export function Sheet({ open, onClose, label, children, className }: Props) {
     return () => {
       window.clearTimeout(t);
       body.style.overflow = prev;
+      root.style.overflow = prevRoot;
       window.removeEventListener("keydown", onKey);
       returnFocus.current?.focus?.({ preventScroll: true });
     };

@@ -1,16 +1,16 @@
 import { useMemo, useState } from "react";
-import { playNote, strum } from "../audio/strum";
+import { arpeggiate, playNote, strum } from "../audio/strum";
 import { LEVELS, levelLabel } from "../state/progress";
 import { actions, chordRef, currentKey, useApp } from "../state/store";
 import { type Chord, chordAlias, chordId, chordName, chordTones, QUALITIES } from "../theory/chords";
-import { diatonicChords, keyName } from "../theory/keys";
-import { noteName, pcOf } from "../theory/notes";
+import { diatonicChords, keyName, scaleFor } from "../theory/keys";
+import { mod12, noteName, pcOf } from "../theory/notes";
 import { midiAt, TUNING } from "../voicings/guitar";
 import { beginnerChoice, chordTonePositions, type Voicing, voicingsFor } from "../voicings/generate";
 import { INVERSION_LABEL } from "../voicings/validate";
 import { qualityClass } from "./ChordCard";
 import { ChordDiagram } from "./ChordDiagram";
-import { Fretboard, type NeckMark } from "./Fretboard";
+import { Fretboard, type NeckMark, toneKind } from "./Fretboard";
 import { Segmented } from "./Segmented";
 
 const INTERVAL_NAMES: Record<number, string> = { 2: "major 2nd", 3: "minor 3rd", 4: "major 3rd", 5: "4th" };
@@ -62,7 +62,7 @@ function thumbCaption(v: Voicing): string {
 }
 
 function difficultyWord(d: number): string {
-  return d <= 2 ? "Beginner" : d === 3 ? "Intermediate" : "Advanced";
+  return d <= 2 ? "Easy" : d === 3 ? "Medium" : "Hard";
 }
 
 interface Props {
@@ -92,6 +92,7 @@ function ChordPanelBody({ chord, variant }: { chord: Chord; variant: Props["vari
   const browseList = useApp((s) => s.browseList);
   const keyId = useApp((s) => s.data.key);
   const [group, setGroup] = useState<"full" | "triads">("full");
+  const [neckView, setNeckView] = useState<"shape" | "arpeggio">("shape");
 
   const key = currentKey();
   const inKey = useMemo(() => {
@@ -136,10 +137,39 @@ function ChordPanelBody({ chord, variant }: { chord: Chord; variant: Props["vari
     pickVoicing(next);
   };
 
-  // Fretboard: the chosen shape in full color, every other chord tone as a ghost.
+  // Scale context for the arpeggio view, only when the chord belongs to the current key.
+  const scalePcs = useMemo(
+    () => (inKey ? scaleFor(key, key.mode === "minor" ? settings.minorSystem : "natural").map(pcOf) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [inKey, keyId, settings.minorSystem],
+  );
+
+  // Fretboard. Shape view: the chosen shape in full color, other chord tones as ghosts.
+  // Arpeggio view: every chord tone up to fret 15, colored by its role, with the key's scale faint behind.
   const marks: NeckMark[] = useMemo(() => {
     const out: NeckMark[] = [];
     const used = new Set<string>();
+    if (neckView === "arpeggio") {
+      const tonePcs = new Set(chordTones(chord).map((t) => t.pc));
+      for (const p of chordTonePositions(chord, 15)) {
+        out.push({
+          string: p.string,
+          fret: p.fret,
+          label: settings.neckLabels === "degrees" ? p.degree : noteName(p.note),
+          kind: toneKind(p.degree),
+          title: `${noteName(p.note)} (${p.degree})`,
+        });
+      }
+      if (scalePcs) {
+        for (let string = 0; string < 6; string++) {
+          for (let fret = 0; fret <= 15; fret++) {
+            const pc = mod12(TUNING[string].midi + fret);
+            if (scalePcs.includes(pc) && !tonePcs.has(pc)) out.push({ string, fret, label: "", kind: "scale-ghost" });
+          }
+        }
+      }
+      return out;
+    }
     if (voicing) {
       for (const n of voicing.notes) {
         used.add(`${n.string}-${n.fret}`);
@@ -157,7 +187,7 @@ function ChordPanelBody({ chord, variant }: { chord: Chord; variant: Props["vari
       out.push({ string: p.string, fret: p.fret, label: "", kind: p.degree === "1" ? "ghost-root" : "ghost", title: `${noteName(p.note)} (${p.degree})` });
     }
     return out;
-  }, [voicing, chord, settings.neckLabels]);
+  }, [voicing, chord, settings.neckLabels, neckView, scalePcs]);
 
   const range: [number, number] | null = voicing
     ? (() => {
@@ -323,7 +353,7 @@ function ChordPanelBody({ chord, variant }: { chord: Chord; variant: Props["vari
             />
           )}
           <div className="cp-strip">
-            {strip.map((v, i) => (
+            {strip.map((v) => (
               <button
                 key={v.id}
                 type="button"
@@ -333,17 +363,7 @@ function ChordPanelBody({ chord, variant }: { chord: Chord; variant: Props["vari
                 onClick={() => pickVoicing(v)}
               >
                 <ChordDiagram voicing={v} />
-                <span className="thumb-label">
-                  {settings.positions === "beginner"
-                    ? i === 0
-                      ? choice.hasOpenShape
-                        ? "Start here"
-                        : "Easiest"
-                      : v.kind === "barre"
-                        ? "Next step"
-                        : "Also try"
-                    : thumbCaption(v)}
-                </span>
+                <span className="thumb-label">{settings.positions === "beginner" ? choice.roles[v.id] ?? "Also try" : thumbCaption(v)}</span>
               </button>
             ))}
           </div>
@@ -352,7 +372,16 @@ function ChordPanelBody({ chord, variant }: { chord: Chord; variant: Props["vari
 
       <section className="cp-neck" aria-label="Where it sits on the neck">
         <div className="section-row">
-          <h3 className="section-title">On the neck</h3>
+          <Segmented
+            label="What the neck shows"
+            size="sm"
+            value={neckView}
+            onChange={setNeckView}
+            options={[
+              { value: "shape", label: "This shape" },
+              { value: "arpeggio", label: "Arpeggio" },
+            ]}
+          />
           <Segmented
             label="Neck labels"
             size="sm"
@@ -360,7 +389,7 @@ function ChordPanelBody({ chord, variant }: { chord: Chord; variant: Props["vari
             onChange={(neckLabels) => actions.updateSettings({ neckLabels })}
             options={[
               { value: "notes", label: "Notes" },
-              { value: "degrees", label: "Degrees" },
+              { value: "degrees", label: "1 3 5" },
             ]}
           />
         </div>
@@ -371,11 +400,42 @@ function ChordPanelBody({ chord, variant }: { chord: Chord; variant: Props["vari
           onTap={tapNeck}
           minFretWidth={19}
           focusFret={voicing?.baseFret}
-          ariaLabel={`${name} on a 15-fret neck. Highlighted: ${voicing ? voicing.label : "none"}. Faint dots are the other places each chord tone appears.`}
+          ariaLabel={
+            neckView === "arpeggio"
+              ? `${name} arpeggio: every ${tones.map((t) => noteName(t.note)).join(", ")} up to fret 15.`
+              : `${name} on a 15-fret neck. Highlighted: ${voicing ? voicing.label : "none"}. Faint dots are the other places each chord tone appears.`
+          }
         />
-        <p className="cp-how muted">
-          Faint dots show every other {name} note up to fret 15. Tap the neck to jump to the shape there.
-        </p>
+        {neckView === "arpeggio" ? (
+          <>
+            <p className="dots-legend">
+              <span><i className="is-root" /> root {noteName(tones[0].note)}</span>
+              {tones.slice(1).map((t) => (
+                <span key={t.degree}>
+                  <i className={`is-${toneKind(t.degree)}`} /> {t.degree} {noteName(t.note)}
+                </span>
+              ))}
+              {scalePcs && (
+                <span>
+                  <i className="is-scale-ghost" /> rest of {keyName(key)}
+                </span>
+              )}
+            </p>
+            <div className="arp-help">
+              <p className="cp-how muted">
+                An arpeggio is the chord played one note at a time. Every colored dot is a {name} note; the shaded box is the shape you
+                picked, so start there and the arpeggio is right under your fingers.
+              </p>
+              {settings.sound && voicing && (
+                <button type="button" className="btn" onClick={() => arpeggiate(voicingMidis(voicing))}>
+                  <span aria-hidden="true">▶</span> Hear it
+                </button>
+              )}
+            </div>
+          </>
+        ) : (
+          <p className="cp-how muted">Faint dots show every other {name} note up to fret 15. Tap the neck to jump to the shape there.</p>
+        )}
       </section>
 
       <section className="cp-why" aria-label={`Why ${name} is ${q.name}`}>

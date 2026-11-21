@@ -36,12 +36,23 @@ function useTheme() {
   return resolved;
 }
 
+const PICK_PATH =
+  "M16 30.6C11 26.7 2.4 17.3 2.4 10.6 2.4 5 7.6 1.7 16 1.7s13.6 3.3 13.6 8.9c0 6.7-8.6 16.1-13.6 20Z";
+
+/** A guitar pick; the ring and dot echo the key wheel with its selected key at the top. */
 function Logo() {
   return (
-    <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true" className="logo">
-      <rect width="32" height="32" rx="8" className="logo-bg" />
-      <circle cx="16" cy="16" r="9" fill="none" className="logo-ring" strokeWidth="2.2" />
-      <circle cx="16" cy="7" r="3.2" className="logo-dot" />
+    <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" className="logo">
+      <defs>
+        <linearGradient id="pick-fill" x1="0" y1="0" x2="0.35" y2="1">
+          <stop offset="0" stopColor="#ffd98a" />
+          <stop offset="1" stopColor="#e39a2d" />
+        </linearGradient>
+      </defs>
+      <path d={PICK_PATH} fill="url(#pick-fill)" />
+      <path d={PICK_PATH} fill="none" stroke="rgba(0,0,0,0.18)" strokeWidth="0.8" />
+      <circle cx="16" cy="12.6" r="5.6" fill="none" stroke="#2a1a03" strokeWidth="2" />
+      <circle cx="16" cy="7" r="2.3" fill="#2a1a03" />
     </svg>
   );
 }
@@ -67,13 +78,17 @@ export function App() {
         Skip to content
       </a>
       <header className="topbar">
-        <div className="brand">
+        <a className="brand" href="./" aria-label="Chords in a Key, home" onClick={(e) => { e.preventDefault(); actions.setTab("key"); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
           <Logo />
-          <span className="brand-name">Chords in a Key</span>
-        </div>
+          <span className="brand-text" aria-hidden="true">
+            <span className="brand-name">Chords</span>
+            <span className="brand-sub">in a Key</span>
+          </span>
+        </a>
         <Segmented
           label="Section"
           className="nav"
+          size="sm"
           value={tab}
           onChange={actions.setTab}
           options={[

@@ -162,22 +162,46 @@ describe("beginner mode", () => {
     }
   });
 
-  it("explains when no open shape exists and offers the simplest accurate one", () => {
+  it("teaches the real barre chord when there is no open shape, with the shortcut only as an easier version", () => {
     const bm = beginnerChoice(chord("B", "m"), "Bm");
     expect(bm.hasOpenShape).toBe(false);
-    expect(bm.note).toMatch(/no open-position Bm/);
-    expect(formatFrets(bm.primary!.frets)).toBe("xx4432");
-    expect(bm.primary!.inversion).toBe("second");
-    // The standard barre at fret 2 is offered as the next step.
-    expect(bm.alternates.map((v) => formatFrets(v.frets))).toContain("x24432");
+    expect(formatFrets(bm.primary!.frets)).toBe("x24432");
+    expect(bm.primary!.inversion).toBe("root");
+    expect(bm.note).toMatch(/no open-position Bm, so it's played as a barre chord: your index finger lies across fret 2/);
+    const bmShortcut = bm.alternates.find((v) => formatFrets(v.frets) === "xx4432")!;
+    expect(bm.roles[bmShortcut.id]).toBe("Easier version");
 
+    // F in C major: the full barre, not the four-string "cheat" F.
     const f = beginnerChoice(chord("F", "maj"), "F");
-    expect(formatFrets(f.primary!.frets)).toBe("xx3211");
-    expect(f.alternates.map((v) => formatFrets(v.frets))).toContain("133211");
+    expect(formatFrets(f.primary!.frets)).toBe("133211");
+    expect(f.roles[f.primary!.id]).toBe("Barre chord");
+    expect(f.alternates.map((v) => formatFrets(v.frets))).toContain("xx3211");
 
-    const fsm = beginnerChoice(chord("F#", "m"), "F♯m");
-    expect(fsm.hasOpenShape).toBe(false);
-    expect(fsm.primary).not.toBeNull();
+    for (const [root, q, frets] of [
+      ["B", "maj", "x24442"],
+      ["F#", "m", "244222"],
+      ["Bb", "maj", "x13331"],
+      ["F", "7", "131211"],
+    ] as const) {
+      expect(formatFrets(beginnerChoice(chord(root, q), root).primary!.frets), `${root}${q}`).toBe(frets);
+    }
+
+    // Chords with no barre form (diminished) fall back to the easiest accurate shape.
+    const cdim = beginnerChoice(chord("C#", "dim"), "C♯dim");
+    expect(cdim.primary!.kind).not.toBe("barre");
+    expect(cdim.note).toMatch(/easiest accurate shape/);
+  });
+
+  it("never presents a shortcut as the chord when a barre exists low on the neck", () => {
+    for (let pc = 0; pc < 12; pc++) {
+      for (const q of ["maj", "m", "7", "m7"] as QualityId[]) {
+        const c = { root: commonName(pc), quality: q };
+        const pick = beginnerChoice(c, chordName(c));
+        if (pick.hasOpenShape) continue;
+        const lowBarre = voicingsFor(c).some((v) => v.kind === "barre" && v.inversion === "root" && v.baseFret <= 7);
+        if (lowBarre) expect(pick.primary!.kind, chordName(c)).toBe("barre");
+      }
+    }
   });
 });
 

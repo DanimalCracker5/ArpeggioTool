@@ -1,10 +1,23 @@
 import { actions, chordRef, useApp } from "../state/store";
-import { chordName } from "../theory/chords";
+import { chordName, type QualityId } from "../theory/chords";
 import { type DiatonicChord, enharmonicKey, type KeyRef, keyName, keySignature, relativeKey, scaleFor } from "../theory/keys";
-import { qualityClass } from "./ChordCard";
 import { noteName } from "../theory/notes";
+import { qualityClass } from "./ChordCard";
 
-const DEGREE_LABELS = ["1", "2", "3", "4", "5", "6", "7"];
+/** One short word per chord type, small enough for a 7-across row on a phone. */
+const SHORT_QUALITY: Partial<Record<QualityId, string>> = {
+  maj: "major",
+  m: "minor",
+  dim: "dim",
+  aug: "aug",
+  "7": "dom 7",
+  m7: "minor 7",
+  maj7: "major 7",
+  m7b5: "half-dim",
+  dim7: "dim 7",
+  mMaj7: "m(maj7)",
+  maj7s5: "aug maj7",
+};
 
 export function KeyHeader({ keyRef, chords, wide }: { keyRef: KeyRef; chords: DiatonicChord[]; wide: boolean }) {
   const selected = useApp((s) => s.selected);
@@ -14,8 +27,10 @@ export function KeyHeader({ keyRef, chords, wide }: { keyRef: KeyRef; chords: Di
   const sig = keySignature(keyRef);
   const relative = relativeKey(keyRef);
   const alt = enharmonicKey(keyRef);
-  const sigText = sig.notes.length ? `${sig.notes.length}${sig.sharps ? "♯" : "♭"} · ${sig.notes.map((n) => noteName(n)).join(" ")}` : "No sharps or flats";
-  const minorDegrees = ["1", "2", "♭3", "4", "5", "♭6", harmonic ? "7" : "♭7"];
+  const sigText = sig.notes.length
+    ? `${sig.notes.length} ${sig.sharps ? "sharp" : "flat"}${sig.notes.length === 1 ? "" : "s"} (${sig.notes.map((n) => noteName(n)).join(" ")})`
+    : "No sharps or flats";
+  const list = chords.map((c) => c.chord);
 
   return (
     <header className="key-header">
@@ -29,35 +44,36 @@ export function KeyHeader({ keyRef, chords, wide }: { keyRef: KeyRef; chords: Di
       </div>
       <p className="key-meta">
         <span>{sigText}</span>
-        <span aria-hidden="true">·</span>
         <button type="button" className="link" onClick={() => actions.setKey(relative)}>
           Relative {relative.mode}: {keyName(relative)}
         </button>
       </p>
-      <ol className="scale-notes" aria-label={`${keyName(keyRef)} scale notes`}>
-        {scale.map((n, i) => {
-          const raised = harmonic && i === 6;
+
+      <ol className="degree-row" aria-label={`The ${chords.length} chords of ${keyName(keyRef)}, one per scale note`}>
+        {chords.map((d) => {
+          const name = chordName(d.chord);
+          const active = selected && chordRef(selected) === chordRef(d.chord);
+          const quality = SHORT_QUALITY[d.chord.quality] ?? d.chord.quality;
           return (
-            <li key={i} className={`${i === 0 ? "is-tonic" : ""}${raised ? " is-raised" : ""}`}>
-              <span className="scale-note">{noteName(n)}</span>
-              <span className="scale-degree">{keyRef.mode === "minor" ? minorDegrees[i] : DEGREE_LABELS[i]}</span>
+            <li key={d.degree}>
+              <button
+                type="button"
+                className={`degree-cell ${qualityClass(d.chord)}${active ? " is-selected" : ""}${d.degree === 0 ? " is-home" : ""}`}
+                aria-label={`${d.numeral}: ${name}, ${quality}`}
+                onClick={() => actions.selectChord(d.chord, { open: !wide, list })}
+              >
+                <span className="degree-numeral">{d.numeral}</span>
+                <span className={`degree-name${name.length > 4 ? " is-long" : ""}`}>{name}</span>
+                <span className="degree-quality">{quality}</span>
+              </button>
             </li>
           );
         })}
       </ol>
-      <div className="chord-chart" role="group" aria-label={`The ${chords.length} chords of ${keyName(keyRef)}`}>
-        {chords.map((d) => (
-          <button
-            key={d.degree}
-            type="button"
-            className={`chart-cell ${qualityClass(d.chord)}${selected && chordRef(selected) === chordRef(d.chord) ? " is-selected" : ""}`}
-            onClick={() => actions.selectChord(d.chord, { open: !wide, list: chords.map((c) => c.chord) })}
-          >
-            <span className="chart-numeral">{d.numeral}</span>
-            <span className="chart-name">{chordName(d.chord)}</span>
-          </button>
-        ))}
-      </div>
+      <p className="key-notes">
+        Notes in the key: <strong>{scale.map((n) => noteName(n)).join("  ")}</strong>
+        {harmonic && <span className="key-raised"> (7th raised to {noteName(scale[6])})</span>}
+      </p>
     </header>
   );
 }

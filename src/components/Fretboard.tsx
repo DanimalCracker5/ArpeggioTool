@@ -1,13 +1,25 @@
 import { useEffect, useRef, useState } from "react";
 import { TUNING } from "../voicings/guitar";
 
+export type MarkKind = "root" | "tone" | "third" | "fifth" | "seventh" | "scale" | "ghost" | "ghost-root" | "scale-ghost";
+
 export interface NeckMark {
   string: number;
   fret: number;
   label: string;
-  kind: "root" | "tone" | "scale" | "ghost" | "ghost-root";
+  kind: MarkKind;
   title?: string;
 }
+
+/** Color role of a chord tone: root, 3rd (or what replaces it), 5th, 7th and beyond. */
+export function toneKind(degree: string): MarkKind {
+  if (degree === "1") return "root";
+  if (degree === "3" || degree === "♭3" || degree === "2" || degree === "4") return "third";
+  if (degree === "5" || degree === "♭5" || degree === "♯5") return "fifth";
+  return "seventh";
+}
+
+const isGhost = (kind: MarkKind) => kind === "ghost" || kind === "ghost-root" || kind === "scale-ghost";
 
 interface Props {
   marks: NeckMark[];
@@ -21,6 +33,8 @@ interface Props {
   minFretWidth?: number;
   /** Scroll so this fret is in view. */
   focusFret?: number;
+  /** How many frets past focusFret should also be visible. */
+  focusSpan?: number;
 }
 
 const INLAYS = [3, 5, 7, 9, 15, 17, 19, 21];
@@ -44,7 +58,7 @@ function useWidth<T extends HTMLElement>() {
  * A horizontal neck: high e on top, low E at the bottom (the way tab reads),
  * nut on the left. Open-string notes sit left of the nut.
  */
-export function Fretboard({ marks, frets = 15, range, muted = [], onTap, ariaLabel, minFretWidth = 30, focusFret }: Props) {
+export function Fretboard({ marks, frets = 15, range, muted = [], onTap, ariaLabel, minFretWidth = 30, focusFret, focusSpan = 3 }: Props) {
   const [wrapRef, wrapWidth] = useWidth<HTMLDivElement>();
   const labelW = 20;
   const openW = 26;
@@ -67,12 +81,12 @@ export function Fretboard({ marks, frets = 15, range, muted = [], onTap, ariaLab
     const el = wrapRef.current;
     if (el.scrollWidth <= el.clientWidth) return;
     const start = xOfFret(Math.max(0, focusFret - 1));
-    const end = xOfFret(Math.min(frets, focusFret + 3));
+    const end = xOfFret(Math.min(frets, focusFret + focusSpan));
     // Only move when the shape is out of view, so the string names stay visible.
     if (start >= el.scrollLeft && end <= el.scrollLeft + el.clientWidth) return;
     el.scrollTo({ left: Math.max(0, start - 40), behavior: "smooth" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusFret, fretW]);
+  }, [focusFret, focusSpan, fretW]);
 
   const handleClick = (event: React.MouseEvent<SVGSVGElement>) => {
     if (!onTap) return;
@@ -138,8 +152,8 @@ export function Fretboard({ marks, frets = 15, range, muted = [], onTap, ariaLab
         {marks.map((m) => (
           <g key={`${m.string}-${m.fret}-${m.kind}`} className={`neck-mark is-${m.kind}`}>
             {m.title ? <title>{m.title}</title> : null}
-            <circle cx={xOfNote(m.fret)} cy={yOf(m.string)} r={m.kind.startsWith("ghost") ? r * 0.72 : r} />
-            {m.label && !m.kind.startsWith("ghost") ? (
+            <circle cx={xOfNote(m.fret)} cy={yOf(m.string)} r={m.kind === "scale-ghost" ? r * 0.42 : isGhost(m.kind) ? r * 0.72 : r} />
+            {m.label && !isGhost(m.kind) ? (
               <text x={xOfNote(m.fret)} y={yOf(m.string)} textAnchor="middle" dominantBaseline="central" fontSize={fontSize}>
                 {m.label}
               </text>

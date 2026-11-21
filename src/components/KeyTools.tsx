@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { playSequence, strum } from "../audio/strum";
+import { arpeggiate, playSequence, strum } from "../audio/strum";
 import { actions, chordRef, useApp } from "../state/store";
 import { capoOption, MAX_CAPO, recommendCapo } from "../theory/capo";
 import { type Chord, chordName, chordTones } from "../theory/chords";
@@ -10,9 +10,10 @@ import { progressionsFor } from "../theory/progressions";
 import { PATTERN_COUNT, pentatonicSteps, placePattern } from "../theory/scalePatterns";
 import { TUNING } from "../voicings/guitar";
 import { beginnerChoice, voicingsFor } from "../voicings/generate";
+import { qualityClass } from "./ChordCard";
 import { ChordDiagram } from "./ChordDiagram";
 import { voicingMidis } from "./ChordPanel";
-import { Fretboard, type NeckMark } from "./Fretboard";
+import { Fretboard, type NeckMark, toneKind } from "./Fretboard";
 import { Segmented } from "./Segmented";
 
 type ToolTab = "progressions" | "scale" | "capo" | "power";
@@ -24,16 +25,16 @@ interface Props {
 }
 
 export function KeyTools({ keyRef, chords, wide }: Props) {
-  const [tab, setTab] = useState<ToolTab>("progressions");
+  const [tab, setTab] = useState<ToolTab>("scale");
   return (
     <section className="tools card" aria-label="Practice tools">
       <div className="tools-tabs" role="tablist" aria-label="Practice tools">
         {(
           [
+            ["scale", "Arpeggios"],
             ["progressions", "Progressions"],
-            ["scale", "Scale & solo"],
             ["capo", "Capo"],
-            ["power", "Power chords"],
+            ["power", "Power"],
           ] as [ToolTab, string][]
         ).map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} id={`tool-${id}`} aria-controls={`toolpanel-${id}`} onClick={() => setTab(id)}>
@@ -118,6 +119,7 @@ function Progressions({ keyRef, chords }: Omit<Props, "wide">) {
 
 function ScaleTool({ keyRef, chords }: Omit<Props, "wide">) {
   const solo = useApp((s) => s.data.solo);
+  const sound = useApp((s) => s.data.settings.sound);
   const system = useApp((s) => s.data.settings.minorSystem);
   const selected = useApp((s) => s.selected);
   const harmonic = keyRef.mode === "minor" && system === "harmonic";
@@ -134,9 +136,10 @@ function ScaleTool({ keyRef, chords }: Omit<Props, "wide">) {
 
   const marks: NeckMark[] = useMemo(() => {
     const cells = new Map<string, NeckMark>();
-    const rank = { scale: 1, tone: 2, root: 3 } as Record<string, number>;
+    const rank = { scale: 1, seventh: 2, fifth: 2, third: 2, root: 3 } as Record<string, number>;
     const put = (string: number, fret: number, pc: number) => {
-      const kind: NeckMark["kind"] = pc === pcOf(arp.chord.root) ? "root" : arpTones.some((t) => t.pc === pc) ? "tone" : "scale";
+      const tone = arpTones.find((t) => t.pc === pc);
+      const kind: NeckMark["kind"] = tone ? toneKind(tone.degree) : "scale";
       const k = `${string}-${fret}`;
       const prev = cells.get(k);
       if (prev && rank[prev.kind] >= rank[kind]) return;
@@ -161,28 +164,45 @@ function ScaleTool({ keyRef, chords }: Omit<Props, "wide">) {
 
   const maxFret = Math.max(15, ...marks.map((m) => m.fret));
   const enabled = solo.patterns.flatMap((on, i) => (on ? [i] : []));
-  const firstFret = !harmonic && enabled.length ? Math.min(...placePattern(enabled[0], tonicPc, minor, solo.pentatonic).map((n) => n.fret)) : 0;
+  const shownFrets = !harmonic ? enabled.flatMap((i) => placePattern(i, tonicPc, minor, solo.pentatonic).map((n) => n.fret)) : [];
+  const firstFret = shownFrets.length ? Math.min(...shownFrets) : 0;
+  const lastFret = shownFrets.length ? Math.max(...shownFrets) : 0;
   const pentaSteps = pentatonicSteps(minor);
 
   return (
-    <div className="scale-tool">
+    <div className={`scale-tool ${qualityClass(arp.chord)}`}>
       <p className="tool-lead">
-        Solo over {keyName(keyRef)}: the <strong className="t-root">root</strong> and <strong className="t-tone">chord tones</strong> of{" "}
-        <strong>{chordName(arp.chord)}</strong> ({arpTones.map((t) => noteName(t.note)).join(" · ")}) sit inside the{" "}
-        <strong className="t-scale">{solo.pentatonic && !harmonic ? "pentatonic" : "scale"}</strong>. Pick a chord above to change the arpeggio.
+        Solo over {keyName(keyRef)} by aiming for the chord tones. Pick a chord and its arpeggio lights up inside the{" "}
+        {solo.pentatonic && !harmonic ? "pentatonic scale" : "scale"} patterns.
       </p>
-      <div className="arp-row" role="group" aria-label="Arpeggio">
+      <div className="arp-row" role="group" aria-label="Arpeggio chord">
         {chords.map((d) => (
           <button
             key={d.degree}
             type="button"
-            className="chip"
+            className={`chip arp-chip ${qualityClass(d.chord)}`}
             aria-pressed={d === arp}
             onClick={() => actions.selectChord(d.chord, { list: chords.map((c) => c.chord) })}
           >
             {chordName(d.chord)} <small>{d.numeral}</small>
           </button>
         ))}
+      </div>
+      <div className="arp-now">
+        <p>
+          <strong>{chordName(arp.chord)} arpeggio:</strong>{" "}
+          {arpTones.map((t, i) => (
+            <span key={t.degree} className={`arp-tone is-${toneKind(t.degree)}`}>
+              {i > 0 ? " · " : ""}
+              {noteName(t.note)} <small>{t.degree === "1" ? "root" : t.degree}</small>
+            </span>
+          ))}
+        </p>
+        {sound && primary(arp.chord) && (
+          <button type="button" className="btn" onClick={() => arpeggiate(voicingMidis(primary(arp.chord)!))}>
+            <span aria-hidden="true">▶</span> Hear it
+          </button>
+        )}
       </div>
       {harmonic ? (
         <p className="notice">The five boxes are natural-minor shapes, so harmonic minor shows every scale note up to fret 15 instead.</p>
@@ -224,11 +244,15 @@ function ScaleTool({ keyRef, chords }: Omit<Props, "wide">) {
         frets={maxFret}
         minFretWidth={30}
         focusFret={firstFret || 1}
+        focusSpan={Math.max(3, lastFret - firstFret)}
         ariaLabel={`${keyName(keyRef)} scale on the neck with ${chordName(arp.chord)} chord tones highlighted.`}
       />
       <p className="dots-legend">
-        <span><i className="is-root" /> root of {chordName(arp.chord)}</span>
-        <span><i className="is-tone" /> chord tone</span>
+        {arpTones.map((t) => (
+          <span key={t.degree}>
+            <i className={`is-${toneKind(t.degree)}`} /> {t.degree === "1" ? "root" : t.degree} ({noteName(t.note)})
+          </span>
+        ))}
         <span><i className="is-scale" /> {solo.pentatonic && !harmonic ? `${minor ? "minor" : "major"} pentatonic (${pentaSteps.length} notes)` : "rest of the scale"}</span>
       </p>
       {!harmonic && (
