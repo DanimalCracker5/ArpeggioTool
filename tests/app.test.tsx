@@ -1,0 +1,118 @@
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { App } from "../src/App";
+import { defaultData, STORAGE_KEY } from "../src/state/persist";
+import { store } from "../src/state/store";
+
+function cardNames(): string[] {
+  const grid = document.querySelector(".chords .chord-grid")!;
+  return [...grid.querySelectorAll(".cc-name")].map((n) => n.textContent ?? "");
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  act(() => store.reset(defaultData()));
+});
+afterEach(() => cleanup());
+
+describe("key selection", () => {
+  it("starts in B minor with its seven natural-minor triads", () => {
+    render(<App />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("B minor");
+    expect(cardNames()).toEqual(["Bm", "C♯dim", "D", "Em", "F♯m", "G", "A"]);
+  });
+
+  it("keeps the circle and the strip in sync", () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "G major" }));
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("G major");
+    expect(cardNames()).toEqual(["G", "Am", "Bm", "C", "D", "Em", "F♯dim"]);
+
+    fireEvent.click(screen.getByTitle("Key strip"));
+    const strip = screen.getByRole("listbox", { name: /Keys, major/ });
+    expect(within(strip).getByRole("option", { selected: true }).getAttribute("aria-label")).toBe("G major, 1♯");
+
+    fireEvent.click(within(strip).getByRole("option", { name: "E♭ major, 3♭" }));
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("E♭ major");
+
+    fireEvent.click(screen.getByRole("button", { name: "Minor" }));
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("E♭ minor");
+
+    fireEvent.click(screen.getByTitle("Circle of fifths"));
+    const selected = document.querySelector(".wedge.is-selected")!;
+    expect(selected.getAttribute("aria-label")).toMatch(/^E♭ minor/);
+    // The wheel is rotated so E♭m's slot (6) is at 12 o'clock.
+    const angle = Number((document.querySelector(".circle-wheel") as SVGGElement).dataset.angle);
+    expect(((((6 * 30 + angle) % 360) + 360) % 360)).toBe(0);
+  });
+
+  it("switches to harmonic minor only when asked, and labels it", () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Harmonic" }));
+    expect(cardNames()).toEqual(["Bm", "C♯dim", "Daug", "Em", "F♯", "G", "A♯dim"]);
+    expect(screen.getByText(/Harmonic minor \(advanced\)/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Natural minor" }));
+    expect(cardNames()).toEqual(["Bm", "C♯dim", "D", "Em", "F♯m", "G", "A"]);
+  });
+
+  it("shows seventh chords on request", () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "7ths" }));
+    expect(cardNames()).toEqual(["Bm7", "C♯m7♭5", "Dmaj7", "Em7", "F♯m7", "Gmaj7", "A7"]);
+  });
+});
+
+describe("chord details", () => {
+  it("opens a chord, rates it, saves it, and keeps it after switching keys", () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: /^i, Bm, minor/ }));
+    const sheet = screen.getByRole("dialog", { name: "Bm chord" });
+    expect(within(sheet).getByRole("heading", { level: 2 }).textContent).toContain("Bm");
+    // Beginner mode explains there is no open Bm and shows the 4-string shape.
+    expect(within(sheet).getByText(/no open-position Bm/)).toBeTruthy();
+    expect(within(sheet).getAllByRole("img", { name: /Am shape, top 4 strings\. E: muted, A: muted, D: fret 4, G: fret 4, B: fret 3, e: fret 2/ }).length).toBeGreaterThan(0);
+
+    fireEvent.change(within(sheet).getByRole("slider", { name: "Bm proficiency" }), { target: { value: "4" } });
+    expect(within(sheet).getByText("4/5 · Comfortable")).toBeTruthy();
+    fireEvent.click(within(sheet).getByRole("button", { name: /Save/ }));
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY)!);
+    expect(saved.progress["11:m"]).toBe(4);
+    expect(saved.favorites).toContain("11:m");
+
+    // All positions: the standard barre at fret 2 comes first.
+    fireEvent.click(within(sheet).getByRole("button", { name: "All positions" }));
+    expect(within(sheet).getAllByRole("img", { name: /Am-shape barre\. E: muted, A: fret 2, D: fret 4, G: fret 4, B: fret 3, e: fret 2/ }).length).toBeGreaterThan(0);
+    fireEvent.click(within(sheet).getByRole("button", { name: /Triads/ }));
+    expect(within(sheet).getAllByText(/Triad on/).length).toBeGreaterThan(0);
+
+    fireEvent.click(within(sheet).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    // The pinned dock keeps the chord on screen.
+    expect(screen.getByRole("complementary", { name: "Pinned chord: Bm" })).toBeTruthy();
+
+    // Bm is iii in G major; its rating comes along.
+    fireEvent.click(screen.getByRole("button", { name: "G major" }));
+    expect(screen.getByRole("button", { name: /^iii, Bm, minor.*Progress 4 of 5\. Favorite\./ })).toBeTruthy();
+  });
+});
+
+describe("library", () => {
+  it("searches, filters to the key, and filters by progress", () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Library" }));
+    const search = screen.getByRole("searchbox");
+    fireEvent.change(search, { target: { value: "C#m7" } });
+    const names = () => [...document.querySelectorAll(".library .cc-name")].map((n) => n.textContent);
+    expect(names()[0]).toBe("C♯m7");
+    fireEvent.change(search, { target: { value: "Db" } });
+    expect(names()).toContain("D♭maj7");
+
+    fireEvent.change(search, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "In B minor" }));
+    expect(names().slice(0, 7)).toEqual(["Bm", "C♯dim", "D", "Em", "F♯m", "G", "A"]);
+
+    fireEvent.click(screen.getByRole("button", { name: /^Favorites/ }));
+    expect(names()).toEqual([]);
+    expect(screen.getByText(/No favorites yet/)).toBeTruthy();
+  });
+});
