@@ -7,7 +7,7 @@ import { type DiatonicChord, type KeyRef, keyName } from "../theory/keys";
 import { commonName, mod12, noteName, parseNote, pcOf } from "../theory/notes";
 import { powerChordKeys, powerPositions, powerRootAt } from "../theory/power";
 import { progressionsFor } from "../theory/progressions";
-import { PATTERN_COUNT, pentatonicSteps, placePattern } from "../theory/scalePatterns";
+import { PATTERN_COUNT, pentatonicSteps, placePattern, placePatternOnNeck } from "../theory/scalePatterns";
 import { TUNING } from "../voicings/guitar";
 import { beginnerChoice, voicingsFor } from "../voicings/generate";
 import { qualityClass } from "./ChordCard";
@@ -156,7 +156,7 @@ function ScaleTool({ keyRef, chords }: Omit<Props, "wide">) {
     } else {
       solo.patterns.forEach((on, i) => {
         if (!on) return;
-        for (const n of placePattern(i, tonicPc, minor, solo.pentatonic)) put(n.string, n.fret, n.pc);
+        for (const n of placePatternOnNeck(i, tonicPc, minor, solo.pentatonic)) put(n.string, n.fret, n.pc);
       });
     }
     return [...cells.values()];

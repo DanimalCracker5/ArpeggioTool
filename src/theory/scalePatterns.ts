@@ -53,3 +53,20 @@ export function placePattern(index: number, tonicPc: number, minor: boolean, pen
   });
   return out;
 }
+
+/**
+ * Every copy of one box that touches frets 0..lastFret. The boxes repeat
+ * every 12 frets, so a box sitting high on the neck also appears an octave
+ * lower, where it may be cut off by the nut (open strings included).
+ */
+export function placePatternOnNeck(index: number, tonicPc: number, minor: boolean, pentatonic: boolean, lastFret = 15): PatternNote[] {
+  const base = placePattern(index, tonicPc, minor, pentatonic);
+  const out: PatternNote[] = [];
+  for (let shift = -24; shift <= 24; shift += 12) {
+    for (const n of base) {
+      const fret = n.fret + shift;
+      if (fret >= 0 && fret <= lastFret) out.push({ ...n, fret });
+    }
+  }
+  return out;
+}

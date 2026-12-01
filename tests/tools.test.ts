@@ -4,7 +4,7 @@ import { allKeys, diatonicChords, keyName, scaleFor } from "../src/theory/keys";
 import { mod12, parseNote, pcOf } from "../src/theory/notes";
 import { powerChordKeys, powerPositions, powerRootAt } from "../src/theory/power";
 import { progressionsFor } from "../src/theory/progressions";
-import { PATTERN_COUNT, pentatonicSteps, placePattern } from "../src/theory/scalePatterns";
+import { PATTERN_COUNT, pentatonicSteps, placePattern, placePatternOnNeck } from "../src/theory/scalePatterns";
 import { TUNING } from "../src/voicings/guitar";
 
 describe("scale patterns", () => {
@@ -25,6 +25,29 @@ describe("scale patterns", () => {
           expect(new Set(notes.map((n) => n.pc)).size).toBe(7);
           const penta = placePattern(i, tonic, mode === "minor", true);
           for (const n of penta) expect(pentatonicSteps(mode === "minor")).toContain(mod12(n.pc - tonic));
+        }
+      });
+    }
+  }
+});
+
+describe("scale patterns across the neck", () => {
+  for (const mode of ["major", "minor"] as const) {
+    for (const key of allKeys(mode)) {
+      it(`${keyName(key)}: all five boxes fill every scale note from the nut to fret 15`, () => {
+        const tonic = pcOf(key.tonic);
+        const minor = mode === "minor";
+        for (const penta of [false, true]) {
+          const steps = penta ? pentatonicSteps(minor) : scaleFor(key).map((n) => mod12(pcOf(n) - tonic));
+          const shown = new Set<string>();
+          for (let i = 0; i < PATTERN_COUNT; i++) {
+            for (const n of placePatternOnNeck(i, tonic, minor, penta)) shown.add(`${n.string}-${n.fret}`);
+          }
+          TUNING.forEach((t, s) => {
+            for (let f = 0; f <= 15; f++) {
+              if (steps.includes(mod12(t.midi + f - tonic))) expect(shown, `string ${s} fret ${f}`).toContain(`${s}-${f}`);
+            }
+          });
         }
       });
     }
