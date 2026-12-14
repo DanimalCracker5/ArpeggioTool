@@ -17,8 +17,21 @@ offline, needs no account, and installs to your home screen.
   optionally for each shape.
 - **Chord library.** Search ("F#m7", "Ebmaj7", "sus4"), browse by root and type,
   filter to the current key, by progress, or to favorites and recent chords.
-- **Practice tools.** Common progressions, scale and solo patterns (five boxes,
-  pentatonic, chord-tone arpeggios), a capo helper, and power chords.
+- **Practice tools.** Common progressions, chord-tone arpeggios, a capo helper,
+  and power chords, plus four explorers that follow the same key:
+  - **Barre.** E-shape and A-shape chords on a vertical neck. Fret 0 is the
+    open chord; fret 12 is that shape an octave higher. Tap a dot for the
+    diagram, the fingering, and the sound.
+  - **Scales.** One pattern, several patterns, or the full neck. Notes are
+    calculated from standard tuning, so open strings are fret 0 and every
+    note repeats 12 frets higher. A pattern hides the notes it doesn't use;
+    that is the box, not a missing pitch.
+  - **CAGED.** The five movable forms of the chord you pick, with layers for
+    the grip, the roots, the arpeggio, the pentatonic, and the full scale.
+    A form lines up with a scale pattern only where the frets actually match.
+  - **Practice.** Short drills: one barre shape, every matching chord, E-shape
+    to A-shape switches, one scale pattern, a progression that stays in one
+    area of the neck, and aiming for chord tones.
 - **Your data.** Saved in the browser, with backup export and import in Settings.
 
 On phones, the chord you picked stays pinned at the bottom of the screen while you

@@ -50,6 +50,40 @@ suggested "one finger per fret" fingering, which is put through the same checks.
 If a chord has no shape that passes, the app says "No verified shape" instead of
 drawing anything.
 
+## The fretboard
+
+Every pitch on a neck diagram is `open-string MIDI + fret` in standard tuning
+(E2 A2 D3 G3 B3 E4). Fret 0 is the open string. The same pitch class returns
+12 frets higher. The B string is MIDI 59, so its first fret is C (MIDI 60).
+Nothing on the neck is a hand-typed note name.
+
+Scales are a filter on those pitches:
+
+| View | What it shows |
+| --- | --- |
+| Full neck | Every note of the major, natural minor, harmonic minor, major pentatonic, or minor pentatonic scale, from the nut through at least fret 12. |
+| One pattern | The five boxes in `scalePatterns.ts`. The box chooses frets; the tuning chooses the pitch. Notes outside the box are left out on purpose. |
+| Harmonic minor | The five boxes are natural-minor shapes. The full neck is what shows the raised 7th everywhere it occurs. |
+
+A scale note that falls between a box's lowest and highest fret on a string, but
+is not in that box's offset list, still belongs to some other box. The tests
+reject a note that no box plays and that the full neck would also skip.
+
+## Barre chords and CAGED
+
+E-shape and A-shape dots are the diatonic major and minor chords. The fret is
+where the root sits on the low E or A string. Fret 0 is the open chord of that
+shape; when the root is the open string, the shape is also shown at fret 12.
+The diagram is the curated voicing whose frets match that shape exactly, not
+another grip that happens to share the root fret.
+
+CAGED forms are the open C, A, G, E, and D shapes (and their minor forms)
+transposed until the root is on the right string. Each one is run through
+`analyzeVoicing`. Minor C leaves the high e muted so the grip stays inside a
+four-fret span. A form is linked to a scale pattern only by counting frets
+they share. The link changes when a pattern has to slide up an octave to stay
+on the neck, so the app does not pair CAGED letters with pattern numbers.
+
 ## Beginner mode
 
 Beginner mode teaches, in order of preference:
