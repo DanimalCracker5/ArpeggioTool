@@ -3,20 +3,24 @@ import { arpeggiate, playSequence, strum } from "../audio/strum";
 import { actions, chordRef, useApp } from "../state/store";
 import { capoOption, MAX_CAPO, recommendCapo } from "../theory/capo";
 import { type Chord, chordName, chordTones } from "../theory/chords";
-import { type DiatonicChord, type KeyRef, keyName } from "../theory/keys";
-import { commonName, mod12, noteName, parseNote, pcOf } from "../theory/notes";
+import { type DiatonicChord, type KeyRef, keyName, scaleFor } from "../theory/keys";
+import { commonName, noteName, parseNote, pcOf } from "../theory/notes";
 import { powerChordKeys, powerPositions, powerRootAt } from "../theory/power";
 import { progressionsFor } from "../theory/progressions";
+import { diatonicKind, pentatonicKind, scaleNotesOnNeck } from "../theory/neck";
 import { PATTERN_COUNT, pentatonicSteps, placePattern } from "../theory/scalePatterns";
-import { TUNING } from "../voicings/guitar";
 import { beginnerChoice, voicingsFor } from "../voicings/generate";
 import { qualityClass } from "./ChordCard";
 import { ChordDiagram } from "./ChordDiagram";
 import { voicingMidis } from "./ChordPanel";
+import { BarreTool } from "./BarreTool";
+import { CagedTool } from "./CagedTool";
 import { Fretboard, type NeckMark, toneKind } from "./Fretboard";
+import { PracticeTool } from "./PracticeTool";
+import { ScaleExplorer } from "./ScaleExplorer";
 import { Segmented } from "./Segmented";
 
-type ToolTab = "progressions" | "scale" | "capo" | "power";
+type ToolTab = "progressions" | "scale" | "capo" | "power" | "barre" | "scales" | "caged" | "practice";
 
 interface Props {
   keyRef: KeyRef;
@@ -32,6 +36,10 @@ export function KeyTools({ keyRef, chords, wide }: Props) {
         {(
           [
             ["scale", "Arpeggios"],
+            ["barre", "Barre"],
+            ["scales", "Scales"],
+            ["caged", "CAGED"],
+            ["practice", "Practice"],
             ["progressions", "Progressions"],
             ["capo", "Capo"],
             ["power", "Power"],
@@ -45,6 +53,10 @@ export function KeyTools({ keyRef, chords, wide }: Props) {
       <div role="tabpanel" id={`toolpanel-${tab}`} aria-labelledby={`tool-${tab}`} className="tools-body">
         {tab === "progressions" && <Progressions keyRef={keyRef} chords={chords} />}
         {tab === "scale" && <ScaleTool keyRef={keyRef} chords={chords} />}
+        {tab === "barre" && <BarreTool keyRef={keyRef} />}
+        {tab === "scales" && <ScaleExplorer keyRef={keyRef} />}
+        {tab === "caged" && <CagedTool keyRef={keyRef} />}
+        {tab === "practice" && <PracticeTool keyRef={keyRef} />}
         {tab === "capo" && <CapoTool keyRef={keyRef} chords={chords} wide={wide} />}
         {tab === "power" && <PowerTool keyRef={keyRef} chords={chords} />}
       </div>
@@ -122,6 +134,7 @@ function ScaleTool({ keyRef, chords }: Omit<Props, "wide">) {
   const sound = useApp((s) => s.data.settings.sound);
   const system = useApp((s) => s.data.settings.minorSystem);
   const selected = useApp((s) => s.selected);
+  const [fullNeck, setFullNeck] = useState(false);
   const harmonic = keyRef.mode === "minor" && system === "harmonic";
   const minor = keyRef.mode === "minor";
   const tonicPc = pcOf(keyRef.tonic);
@@ -145,14 +158,9 @@ function ScaleTool({ keyRef, chords }: Omit<Props, "wide">) {
       if (prev && rank[prev.kind] >= rank[kind]) return;
       cells.set(k, { string, fret, kind, label: solo.names ? names.get(pc) ?? noteName(commonName(pc)) : "" });
     };
-    if (harmonic) {
-      const steps = [0, 2, 3, 5, 7, 8, 11];
-      TUNING.forEach((t, s) => {
-        for (let f = 0; f <= 15; f++) {
-          const pc = mod12(t.midi + f);
-          if (steps.includes(mod12(pc - tonicPc))) put(s, f, pc);
-        }
-      });
+    if (harmonic || fullNeck) {
+      const kind = harmonic ? "harmonic" : solo.pentatonic ? pentatonicKind(keyRef.mode) : diatonicKind(keyRef.mode, "natural");
+      for (const n of scaleNotesOnNeck(keyRef.tonic, kind, 15, scaleFor(keyRef, harmonic ? "harmonic" : "natural"))) put(n.string, n.fret, n.pc);
     } else {
       solo.patterns.forEach((on, i) => {
         if (!on) return;
@@ -160,7 +168,7 @@ function ScaleTool({ keyRef, chords }: Omit<Props, "wide">) {
       });
     }
     return [...cells.values()];
-  }, [harmonic, solo, tonicPc, minor, arp, arpTones, names]);
+  }, [harmonic, fullNeck, solo, tonicPc, minor, arp, arpTones, names, keyRef]);
 
   const maxFret = Math.max(15, ...marks.map((m) => m.fret));
   const enabled = solo.patterns.flatMap((on, i) => (on ? [i] : []));
@@ -230,6 +238,9 @@ function ScaleTool({ keyRef, chords }: Omit<Props, "wide">) {
             </button>
           </div>
           <div className="toggle-row">
+            <button type="button" className="chip" aria-pressed={fullNeck} onClick={() => setFullNeck((v) => !v)}>
+              Full neck
+            </button>
             <button type="button" className="chip" aria-pressed={solo.pentatonic} onClick={() => actions.setSolo({ pentatonic: !solo.pentatonic })}>
               Pentatonic
             </button>
@@ -241,11 +252,11 @@ function ScaleTool({ keyRef, chords }: Omit<Props, "wide">) {
       )}
       <Fretboard
         marks={marks}
-        frets={maxFret}
-        minFretWidth={30}
-        focusFret={firstFret || 1}
-        focusSpan={Math.max(3, lastFret - firstFret)}
-        ariaLabel={`${keyName(keyRef)} scale on the neck with ${chordName(arp.chord)} chord tones highlighted.`}
+        frets={Math.max(fullNeck || harmonic ? 12 : 15, maxFret)}
+        minFretWidth={fullNeck || harmonic ? 26 : 30}
+        focusFret={fullNeck || harmonic ? 0 : firstFret || 1}
+        focusSpan={fullNeck || harmonic ? 12 : Math.max(3, lastFret - firstFret)}
+        ariaLabel={`${keyName(keyRef)} ${fullNeck || harmonic ? "full scale, including open strings," : "scale patterns"} on the neck with ${chordName(arp.chord)} chord tones highlighted.`}
       />
       <p className="dots-legend">
         {arpTones.map((t) => (
@@ -257,9 +268,11 @@ function ScaleTool({ keyRef, chords }: Omit<Props, "wide">) {
       </p>
       {!harmonic && (
         <p className="tool-note">
-          {enabled.length
-            ? `The five patterns connect end to end; pattern 5 leads back into pattern 1, an octave up.`
-            : "Turn a pattern on to see it."}
+          {fullNeck
+            ? "Full neck is every scale note from the tuning: open strings are fret 0, and each note returns 12 frets higher. A pattern leaves some of those notes out on purpose."
+            : enabled.length
+              ? "The five patterns connect end to end; pattern 5 leads back into pattern 1, an octave up. Full neck shows the notes those boxes skip."
+              : "Turn a pattern on to see it."}
         </p>
       )}
     </div>

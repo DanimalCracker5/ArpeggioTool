@@ -182,6 +182,23 @@ export function difficultyOf(frets: readonly Fret[], fingers: Fingers, barres: r
   return Math.max(1, Math.min(5, Math.round(d)));
 }
 
+/** Validate a hand-built shape and turn it into a voicing. Null when it fails. */
+export function realizeVoicing(
+  chord: Chord,
+  frets: readonly Fret[],
+  fingers: readonly (number | null)[],
+  meta: { kind: VoicingKind; family: Voicing["family"]; label: string },
+): Voicing | null {
+  return build(chord, {
+    frets: [...frets],
+    fingers: [...fingers],
+    kind: meta.kind,
+    family: meta.family,
+    label: meta.label,
+    source: "curated",
+  });
+}
+
 function build(chord: Chord, c: Candidate): Voicing | null {
   const analysis = analyzeVoicing(c.frets, c.fingers, chord);
   if (!analysis.ok || !analysis.bass) return null;
