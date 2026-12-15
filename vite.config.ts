@@ -5,7 +5,9 @@ import react from "@vitejs/plugin-react";
 /**
  * Emits sw.js with the exact list of built files so the app works offline
  * after the first visit. Kept tiny on purpose: precache the build, serve
- * cache-first, and refresh the cache when a new version is deployed.
+ * cache-first (file names are content-hashed), network-first for the page
+ * itself, and let the app decide when a waiting update takes over. Only this
+ * version's cache is ever deleted; IndexedDB and localStorage are untouched.
  */
 function serviceWorker(): Plugin {
   return {
@@ -19,7 +21,14 @@ function serviceWorker(): Plugin {
 const CACHE = "chords-in-a-key-${version}";
 const ASSETS = ${JSON.stringify([...new Set(assets)])};
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting()));
+  // A first install takes over at once; an update waits until the page says so,
+  // so a new version never swaps in under an active recording.
+  event.waitUntil(
+    caches.open(CACHE).then((cache) => cache.addAll(ASSETS)).then(() => (self.registration.active ? undefined : self.skipWaiting())),
+  );
+});
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") self.skipWaiting();
 });
 self.addEventListener("activate", (event) => {
   event.waitUntil(
@@ -32,6 +41,7 @@ self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
   if (request.mode === "navigate") {
+    // Network first so updates are seen right away; the cached shell when offline.
     event.respondWith(fetch(request).catch(() => caches.match("./")));
     return;
   }

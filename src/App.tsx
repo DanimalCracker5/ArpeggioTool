@@ -1,17 +1,23 @@
-import { useEffect, useState } from "react";
-import { actions, useApp } from "./state/store";
+import { useEffect, useMemo, useState } from "react";
+import { actions, currentKey, useApp } from "./state/store";
 import { chordName } from "./theory/chords";
+import { diatonicChords } from "./theory/keys";
 import { ChordDock } from "./components/ChordDock";
 import { ChordPanel } from "./components/ChordPanel";
-import { KeyView } from "./components/KeyView";
+import { KeySelector } from "./components/KeySelector";
 import { LibraryView } from "./components/LibraryView";
-import { Segmented } from "./components/Segmented";
 import { SettingsSheet } from "./components/SettingsSheet";
 import { Sheet } from "./components/Sheet";
+import { KeyBar } from "./components/shell/KeyBar";
+import { SectionNav } from "./components/shell/Nav";
+import { UpdateBanner } from "./components/shell/UpdateBanner";
+import { ExploreView } from "./views/ExploreView";
+import { PracticeView } from "./views/PracticeView";
+import { ProgressView } from "./views/ProgressView";
 
 const WIDE_QUERY = "(min-width: 1024px)";
 
-function useMediaQuery(query: string): boolean {
+export function useMediaQuery(query: string): boolean {
   const get = () => (typeof window !== "undefined" && window.matchMedia ? window.matchMedia(query).matches : false);
   const [matches, setMatches] = useState(get);
   useEffect(() => {
@@ -57,20 +63,65 @@ function Logo() {
   );
 }
 
+function KeyPickerSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const keyId = useApp((s) => s.data.key);
+  const system = useApp((s) => s.data.settings.minorSystem);
+  const key = useMemo(() => currentKey(), [keyId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const chords = useMemo(() => diatonicChords(key, { system }), [key, system]);
+  return (
+    <Sheet open={open} onClose={onClose} label="Choose a key" className="key-sheet">
+      <div className="key-sheet-body">
+        <h2 className="settings-title">Choose a key</h2>
+        <p className="muted">Every tool follows this key: chords, barre positions, scales, CAGED, progressions and Jam Studio suggestions.</p>
+        <KeySelector keyRef={key} chords={chords} />
+        <button type="button" className="btn btn-primary" onClick={onClose}>
+          Done
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
 export function App() {
   const wide = useMediaQuery(WIDE_QUERY);
-  const tab = useApp((s) => s.tab);
+  const route = useApp((s) => s.route);
   const sheetOpen = useApp((s) => s.sheetOpen);
   const selected = useApp((s) => s.selected);
   const saveFailed = useApp((s) => s.saveFailed);
+  const busy = useApp((s) => s.busy);
+  const [keyPicker, setKeyPicker] = useState(false);
   useTheme();
+
+  // Keep the page in step with the address bar (Back/Forward, shared links).
+  useEffect(() => {
+    const on = () => actions.syncRoute(window.location.hash);
+    window.addEventListener("hashchange", on);
+    window.addEventListener("popstate", on);
+    return () => {
+      window.removeEventListener("hashchange", on);
+      window.removeEventListener("popstate", on);
+    };
+  }, []);
+
+  // Closing the tab mid-recording loses the take: ask first.
+  useEffect(() => {
+    if (!busy) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = busy;
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [busy]);
 
   // A chord opened as a phone sheet becomes the side panel on wide screens.
   useEffect(() => {
     if (wide && sheetOpen) actions.setSheet(false);
   }, [wide, sheetOpen]);
 
-  const dockVisible = !wide && Boolean(selected) && !sheetOpen;
+  const chordContext = route.section === "library" || route.section === "explore";
+  const dockVisible = !wide && chordContext && Boolean(selected) && !sheetOpen;
+  const showKeyBar = route.section !== "progress" && !(route.section === "explore" && route.sub === "key");
 
   return (
     <div className={`app${dockVisible ? " has-dock" : ""}`}>
@@ -78,24 +129,23 @@ export function App() {
         Skip to content
       </a>
       <header className="topbar">
-        <a className="brand" href="./" aria-label="Chords in a Key, home" onClick={(e) => { e.preventDefault(); actions.setTab("key"); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
+        <a
+          className="brand"
+          href="#/explore"
+          aria-label="Chords in a Key, home"
+          onClick={(e) => {
+            e.preventDefault();
+            actions.navigate({ section: "explore", sub: "key" });
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+        >
           <Logo />
           <span className="brand-text" aria-hidden="true">
             <span className="brand-name">Chords</span>
             <span className="brand-sub">in a Key</span>
           </span>
         </a>
-        <Segmented
-          label="Section"
-          className="nav"
-          size="sm"
-          value={tab}
-          onChange={actions.setTab}
-          options={[
-            { value: "key", label: "Key" },
-            { value: "library", label: "Library" },
-          ]}
-        />
+        <SectionNav variant="top" />
         <button type="button" className="icon-btn" aria-label="Settings and backup" onClick={() => actions.setSettingsOpen(true)}>
           <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
             <path
@@ -114,16 +164,21 @@ export function App() {
           This browser isn’t letting the app save (private mode?). Progress will be lost when you close the tab; use Export backup in settings.
         </p>
       )}
+      <UpdateBanner />
+      {showKeyBar && <KeyBar onPick={() => setKeyPicker(true)} />}
 
-      <div className="layout">
+      <div className={`layout${wide && chordContext ? "" : " is-single"}`}>
         <main id="main" className="main" tabIndex={-1}>
-          {tab === "key" ? <KeyView wide={wide} /> : <LibraryView wide={wide} />}
+          {route.section === "library" && <LibraryView wide={wide} />}
+          {route.section === "explore" && <ExploreView wide={wide} />}
+          {route.section === "practice" && <PracticeView wide={wide} />}
+          {route.section === "progress" && <ProgressView />}
           <footer className="footer">
-            <p>Standard tuning E A D G B E · Every shape note-checked · Works offline</p>
+            <p>Standard tuning E A D G B E · Every shape note-checked · Works offline · Your data stays on this device</p>
             <p>Created by Astral Studios LLC</p>
           </footer>
         </main>
-        {wide && (
+        {wide && chordContext && (
           <aside className="aside" aria-label="Chord details">
             <div className="aside-inner">
               <ChordPanel variant="aside" />
@@ -132,12 +187,14 @@ export function App() {
         )}
       </div>
 
-      {!wide && <ChordDock />}
+      {!wide && chordContext && <ChordDock />}
+      <SectionNav variant="bottom" />
       {!wide && (
         <Sheet open={sheetOpen && Boolean(selected)} onClose={() => actions.setSheet(false)} label={selected ? `${chordName(selected)} chord` : "Chord"}>
           <ChordPanel variant="sheet" />
         </Sheet>
       )}
+      <KeyPickerSheet open={keyPicker} onClose={() => setKeyPicker(false)} />
       <SettingsSheet />
     </div>
   );

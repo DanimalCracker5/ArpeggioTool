@@ -14,6 +14,8 @@ import {
 } from "../theory/chords";
 import { diatonicChords, keyName } from "../theory/keys";
 import { commonName, enharmonicAlias, noteName, pcOf } from "../theory/notes";
+import { beginnerChoice, voicingsFor } from "../voicings/generate";
+import { difficultyWord } from "../voicings/explain";
 import { ChordCard } from "./ChordCard";
 import { Segmented } from "./Segmented";
 
@@ -41,6 +43,8 @@ export function LibraryView({ wide }: { wide: boolean }) {
   const [types, setTypes] = useState<QualityId[]>([]);
   const [showMore, setShowMore] = useState(false);
   const [filter, setFilter] = useState<ProgressFilter>("all");
+  const [shape, setShape] = useState<"any" | "open" | "movable">("any");
+  const [level, setLevel] = useState<"any" | "Easy" | "Medium" | "Hard">("any");
 
   const key = useMemo(() => currentKey(), [keyId]); // eslint-disable-line react-hooks/exhaustive-deps
   const parsed = useMemo(() => parseChordQuery(query), [query]);
@@ -67,6 +71,13 @@ export function LibraryView({ wide }: { wide: boolean }) {
       }
       if (root !== null && scope === "all" && pcOf(c.root) !== root) return false;
       if (!visibleTypes.includes(c.quality)) return false;
+      if (shape !== "any" || level !== "any") {
+        const choice = beginnerChoice(c, "");
+        if (!choice.primary) return false;
+        if (shape === "open" && !choice.hasOpenShape) return false;
+        if (shape === "movable" && !voicingsFor(c).some((v) => v.kind !== "open" && !v.frets.includes(0) && v.stringCount >= 4)) return false;
+        if (level !== "any" && difficultyWord(choice.primary.difficulty) !== level) return false;
+      }
       return matchesProgress(filter, progress[id], favorites.includes(id), recent.includes(id));
     }).map((c) => {
       // Respell to what was typed ("Db") when the search names a root.
@@ -77,7 +88,7 @@ export function LibraryView({ wide }: { wide: boolean }) {
       if (searching && parsed) return parsed.qualities.indexOf(a.quality) - parsed.qualities.indexOf(b.quality) || pcOf(a.root) - pcOf(b.root);
       return 0;
     });
-  }, [scope, key, settings.minorSystem, types, showMore, searching, parsed, root, filter, progress, favorites, recent]);
+  }, [scope, key, settings.minorSystem, types, showMore, searching, parsed, root, filter, progress, favorites, recent, shape, level]);
 
   const counts = useMemo(() => {
     const ids = [...new Set([...Object.keys(progress), ...favorites, ...recent])];
@@ -153,6 +164,31 @@ export function LibraryView({ wide }: { wide: boolean }) {
           >
             {showMore ? "Fewer types" : `More types +${MORE_QUALITIES.length}`}
           </button>
+        </div>
+        <div className="control-row wrap">
+          <Segmented
+            size="sm"
+            label="Shape"
+            value={shape}
+            onChange={setShape}
+            options={[
+              { value: "any", label: "Any shape" },
+              { value: "open", label: "Has an open shape" },
+              { value: "movable", label: "Movable shapes", title: "Shapes with no open strings: they slide to any fret" },
+            ]}
+          />
+          <Segmented
+            size="sm"
+            label="Difficulty of the easiest shape"
+            value={level}
+            onChange={setLevel}
+            options={[
+              { value: "any", label: "Any difficulty" },
+              { value: "Easy", label: "Easy" },
+              { value: "Medium", label: "Medium" },
+              { value: "Hard", label: "Hard" },
+            ]}
+          />
         </div>
         <div className="chip-row" role="group" aria-label="Progress filter">
           {PROGRESS_FILTERS.map((f) => (

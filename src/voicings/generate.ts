@@ -182,6 +182,20 @@ export function difficultyOf(frets: readonly Fret[], fingers: Fingers, barres: r
   return Math.max(1, Math.min(5, Math.round(d)));
 }
 
+/**
+ * Validate and describe any fret/finger combination as a voicing. Tools that
+ * place their own shapes (barre explorer, CAGED) go through the same checks as
+ * the chord library, so nothing unverified is ever drawn.
+ */
+export function buildVoicing(
+  chord: Chord,
+  frets: readonly Fret[],
+  fingers: readonly (number | null)[],
+  meta: { kind: VoicingKind; family: Voicing["family"]; label: string },
+): Voicing | null {
+  return build(chord, { frets: [...frets], fingers: [...fingers], ...meta, source: "curated" });
+}
+
 function build(chord: Chord, c: Candidate): Voicing | null {
   const analysis = analyzeVoicing(c.frets, c.fingers, chord);
   if (!analysis.ok || !analysis.bass) return null;

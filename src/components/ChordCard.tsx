@@ -3,6 +3,7 @@ import { useApp } from "../state/store";
 import { type Chord, chordId, chordName, chordTones, QUALITIES } from "../theory/chords";
 import { noteName } from "../theory/notes";
 import { beginnerChoice, voicingsFor } from "../voicings/generate";
+import { difficultyWord } from "../voicings/explain";
 import { ChordDiagram } from "./ChordDiagram";
 import { ProgressDots } from "./ProgressDots";
 
@@ -55,6 +56,7 @@ export const ChordCard = memo(function ChordCard({ chord, numeral, selected, onO
       <span className="cc-diagram">{voicing ? <ChordDiagram voicing={voicing} /> : <span className="cc-missing">No verified shape</span>}</span>
       <span className="cc-foot">
         <ProgressDots rating={rating} />
+        {voicing && <span className={`cc-diff diff-${difficultyWord(voicing.difficulty).toLowerCase()}`}>{difficultyWord(voicing.difficulty)}</span>}
         <span className="cc-hint">
           {positions === "all" ? `${count} shapes` : voicing && !choice.hasOpenShape ? (voicing.barres.length ? "barre" : `${voicing.stringCount} strings`) : "open"}
         </span>

@@ -8,6 +8,7 @@ import { mod12, noteName, pcOf } from "../theory/notes";
 import { midiAt, TUNING } from "../voicings/guitar";
 import { beginnerChoice, chordTonePositions, type Voicing, voicingsFor } from "../voicings/generate";
 import { INVERSION_LABEL } from "../voicings/validate";
+import { voicingRelation } from "../voicings/explain";
 import { qualityClass } from "./ChordCard";
 import { ChordDiagram } from "./ChordDiagram";
 import { Fretboard, type NeckMark, toneKind } from "./Fretboard";
@@ -91,6 +92,7 @@ function ChordPanelBody({ chord, variant }: { chord: Chord; variant: Props["vari
   const selectedVoicingId = useApp((s) => s.selectedVoicing);
   const browseList = useApp((s) => s.browseList);
   const keyId = useApp((s) => s.data.key);
+  const preferredId = useApp((s) => s.data.preferredVoicings[chordId(chord)] ?? null);
   const [group, setGroup] = useState<"full" | "triads">("full");
   const [neckView, setNeckView] = useState<"shape" | "arpeggio">("shape");
 
@@ -323,6 +325,24 @@ function ChordPanelBody({ chord, variant }: { chord: Chord; variant: Props["vari
                   Written {name}/{noteName(voicing.bass.note)}: same chord, with the {voicing.bass.degree === "5" ? "5th" : voicing.bass.degree === "♭3" || voicing.bass.degree === "3" ? "3rd" : voicing.bass.degree} as the lowest note.
                 </p>
               )}
+              <p className="cp-how muted">{voicingRelation(voicing)}</p>
+              <div className="cp-fingering">
+                {preferredId === voicing.id ? (
+                  <>
+                    <span className="tag is-pref">✓ My fingering for {name}</span>
+                    <button type="button" className="link-btn" onClick={() => actions.setPreferredVoicing(id, null)}>
+                      Reset
+                    </button>
+                  </>
+                ) : (
+                  <button type="button" className="btn btn-sm" onClick={() => actions.setPreferredVoicing(id, voicing.id)} title="Practice sessions and Jam Studio will use this shape">
+                    Use as my fingering
+                  </button>
+                )}
+                <button type="button" className="btn btn-sm" onClick={() => actions.startExercise({ kind: "chord", chord: chordRef(chord), voicing: voicing.id, key: keyId })}>
+                  Practice this
+                </button>
+              </div>
             </div>
           </>
         ) : (

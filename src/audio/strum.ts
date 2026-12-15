@@ -1,36 +1,19 @@
 /**
  * Plucked-string sound with the Web Audio API — no samples, no network.
  * Each note is rendered once with the Karplus–Strong algorithm into an
- * AudioBuffer, then cached and replayed.
+ * AudioBuffer, then cached and replayed. Works with any (also offline)
+ * audio context, so the same sound is used live and in exported mixes.
  */
 
 import { midiToFrequency } from "../voicings/guitar";
+import { getAudioContext, masterBus } from "./engine";
 
-type WindowWithWebkit = Window & { webkitAudioContext?: typeof AudioContext };
+const cache = new Map<string, AudioBuffer>();
 
-let ctx: AudioContext | null = null;
-let master: GainNode | null = null;
-const cache = new Map<number, AudioBuffer>();
-
-function context(): AudioContext | null {
-  if (typeof window === "undefined") return null;
-  if (!ctx) {
-    const AC = window.AudioContext ?? (window as WindowWithWebkit).webkitAudioContext;
-    if (!AC) return null;
-    ctx = new AC();
-    const compressor = ctx.createDynamicsCompressor();
-    compressor.threshold.value = -18;
-    compressor.ratio.value = 4;
-    master = ctx.createGain();
-    master.gain.value = 0.9;
-    master.connect(compressor).connect(ctx.destination);
-  }
-  if (ctx.state === "suspended") void ctx.resume();
-  return ctx;
-}
-
-function pluck(audio: AudioContext, midi: number): AudioBuffer {
-  const hit = cache.get(midi);
+/** A rendered pluck for one MIDI note (cached per sample rate). */
+export function pluckBuffer(audio: BaseAudioContext, midi: number): AudioBuffer {
+  const key = `${audio.sampleRate}:${midi}`;
+  const hit = cache.get(key);
   if (hit) return hit;
   const rate = audio.sampleRate;
   const seconds = 2.4;
@@ -59,38 +42,50 @@ function pluck(audio: AudioContext, midi: number): AudioBuffer {
   }
   const fade = Math.floor(rate * 0.08);
   for (let n = 0; n < fade; n++) out[length - 1 - n] *= n / fade;
-  cache.set(midi, buffer);
+  cache.set(key, buffer);
   return buffer;
 }
 
-function playAt(audio: AudioContext, midi: number, when: number, gain: number) {
-  if (!master) return;
+/** Schedule one pluck. Returns the source so callers can stop it early. */
+export function pluckAt(audio: BaseAudioContext, destination: AudioNode, midi: number, when: number, gain: number, duration?: number): AudioBufferSourceNode {
   const source = audio.createBufferSource();
-  source.buffer = pluck(audio, midi);
+  source.buffer = pluckBuffer(audio, midi);
   const amp = audio.createGain();
   amp.gain.value = gain;
   const tone = audio.createBiquadFilter();
   tone.type = "lowpass";
   tone.frequency.value = 3200;
-  source.connect(tone).connect(amp).connect(master);
+  source.connect(tone).connect(amp).connect(destination);
   source.start(when);
+  if (duration !== undefined) {
+    amp.gain.setValueAtTime(gain, when + duration);
+    amp.gain.linearRampToValueAtTime(0, when + duration + 0.06);
+    source.stop(when + duration + 0.08);
+  }
+  return source;
+}
+
+function live(): { audio: AudioContext; out: AudioNode } | null {
+  const audio = getAudioContext();
+  const out = masterBus();
+  return audio && out ? { audio, out } : null;
 }
 
 /** Strum low to high (or high to low) with a short gap between strings. */
 export function strum(midis: readonly number[], options: { up?: boolean; gap?: number; delay?: number } = {}): void {
-  const audio = context();
-  if (!audio || !midis.length) return;
+  const l = live();
+  if (!l || !midis.length) return;
   const order = [...midis].sort((a, b) => (options.up ? b - a : a - b));
-  const start = audio.currentTime + 0.02 + (options.delay ?? 0);
+  const start = l.audio.currentTime + 0.02 + (options.delay ?? 0);
   const gap = options.gap ?? 0.032;
   const gain = 0.5 / Math.sqrt(order.length);
-  order.forEach((midi, i) => playAt(audio, midi, start + i * gap, gain));
+  order.forEach((midi, i) => pluckAt(l.audio, l.out, midi, start + i * gap, gain));
 }
 
 export function playNote(midi: number): void {
-  const audio = context();
-  if (!audio) return;
-  playAt(audio, midi, audio.currentTime + 0.01, 0.4);
+  const l = live();
+  if (!l) return;
+  pluckAt(l.audio, l.out, midi, l.audio.currentTime + 0.01, 0.4);
 }
 
 /** Strum several chords in a row, one per beat. */
@@ -100,10 +95,10 @@ export function playSequence(chords: readonly (readonly number[])[], beat = 0.9)
 
 /** Play the notes one at a time, low to high and back down: an arpeggio. */
 export function arpeggiate(midis: readonly number[], gap = 0.2): void {
-  const audio = context();
-  if (!audio || !midis.length) return;
+  const l = live();
+  if (!l || !midis.length) return;
   const up = [...new Set(midis)].sort((a, b) => a - b);
   const sequence = [...up, ...up.slice(0, -1).reverse()];
-  const start = audio.currentTime + 0.03;
-  sequence.forEach((midi, i) => playAt(audio, midi, start + i * gap, 0.36));
+  const start = l.audio.currentTime + 0.03;
+  sequence.forEach((midi, i) => pluckAt(l.audio, l.out, midi, start + i * gap, 0.36));
 }

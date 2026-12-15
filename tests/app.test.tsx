@@ -11,6 +11,7 @@ function cardNames(): string[] {
 
 beforeEach(() => {
   localStorage.clear();
+  window.history.replaceState(null, "", "#/");
   act(() => store.reset(defaultData()));
 });
 afterEach(() => cleanup());
@@ -116,7 +117,8 @@ describe("chord details", () => {
 describe("library", () => {
   it("searches, filters to the key, and filters by progress", () => {
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: "Library" }));
+    // The section nav appears twice (top bar and phone bottom bar).
+    fireEvent.click(screen.getAllByRole("link", { name: "Library" })[0]);
     const search = screen.getByRole("searchbox");
     fireEvent.change(search, { target: { value: "C#m7" } });
     const names = () => [...document.querySelectorAll(".library .cc-name")].map((n) => n.textContent);
@@ -131,5 +133,57 @@ describe("library", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Favorites/ }));
     expect(names()).toEqual([]);
     expect(screen.getByText(/No favorites yet/)).toBeTruthy();
+  });
+});
+
+describe("sections", () => {
+  const go = (hash: string) => {
+    window.history.replaceState(null, "", hash);
+    act(() => store.reset(defaultData()));
+  };
+
+  it("has four sections in the navigation, top and bottom", () => {
+    render(<App />);
+    for (const name of ["Library", "Explore", "Practice", "My Progress"]) expect(screen.getAllByRole("link", { name })).toHaveLength(2);
+  });
+
+  it("renders every Explore and Practice page without crashing", () => {
+    const pages = ["#/explore/barre", "#/explore/scales", "#/explore/caged", "#/explore/arpeggios", "#/explore/capo", "#/explore/power", "#/practice", "#/practice/session", "#/practice/jam", "#/practice/metronome", "#/practice/tuner", "#/practice/audio"];
+    for (const hash of pages) {
+      go(hash);
+      const { unmount } = render(<App />);
+      expect(document.querySelector("main")!.textContent!.length).toBeGreaterThan(50);
+      unmount();
+    }
+  });
+
+  it("shows an honest empty dashboard and the data page", async () => {
+    go("#/progress");
+    render(<App />);
+    expect(await screen.findByText("Nothing logged yet")).toBeTruthy();
+    cleanup();
+    go("#/progress/data");
+    render(<App />);
+    expect(screen.getByText(/Not set up in this copy of the app/)).toBeTruthy();
+  });
+
+  it("opens a practice exercise from a recommendation and logs the time", () => {
+    go("#/practice");
+    render(<App />);
+    fireEvent.click(screen.getAllByRole("button", { name: "Start" })[0]);
+    expect(store.get().route).toEqual({ section: "practice", sub: "session" });
+    expect(screen.getByRole("button", { name: "Finish session" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Finish session" }));
+    expect(screen.getByRole("button", { name: "Save session" })).toBeTruthy();
+  });
+
+  it("shows the C major barre positions from the worked example", () => {
+    act(() => store.reset({ ...defaultData(), key: "C-major" }));
+    window.history.replaceState(null, "", "#/explore/barre");
+    act(() => store.reset({ ...defaultData(), key: "C-major" }));
+    render(<App />);
+    const text = document.querySelector(".barre-list")!.textContent!;
+    expect(text).toMatch(/F/);
+    expect(text).toMatch(/G/);
   });
 });

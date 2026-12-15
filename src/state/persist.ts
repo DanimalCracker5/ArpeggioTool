@@ -33,6 +33,29 @@ export interface SoloSettings {
   names: boolean;
 }
 
+export interface AudioPrefs {
+  /** Selected input device id (browser-specific; may be stale after a reboot). */
+  deviceId: string | null;
+  /** Human label of that device, so it can be re-found if the id changes. */
+  deviceLabel: string | null;
+  channel: "mix" | "left" | "right";
+  /** Recording gain as a multiplier, 0.25–4 (−12 dB … +12 dB). */
+  gain: number;
+  /** Round-trip latency to subtract from takes, in milliseconds. */
+  latencyMs: number;
+  latencyCalibrated: boolean;
+  /** Recording format: lossless WAV (exact sync) or compressed (smaller). */
+  format: "wav" | "compressed";
+}
+
+export interface RoutineItem {
+  id: string;
+  /** Serialized exercise spec (see practice/exercises.ts). */
+  spec: Record<string, string | number>;
+  label: string;
+  createdAt: number;
+}
+
 export interface SavedData {
   version: 2;
   key: string;
@@ -47,7 +70,25 @@ export interface SavedData {
   lastChord: string | null;
   capo: number;
   solo: SoloSettings;
+  /** chordId → voicingId: the fingering used in practice and Jam Studio. */
+  preferredVoicings: Record<string, string>;
+  audio: AudioPrefs;
+  routines: RoutineItem[];
+  metronome: { bpm: number; beats: number };
+  activeProjectId: string | null;
+  /** ISO time of the last full backup export, for reminders. */
+  lastBackupAt: string | null;
 }
+
+export const DEFAULT_AUDIO: AudioPrefs = {
+  deviceId: null,
+  deviceLabel: null,
+  channel: "mix",
+  gain: 1,
+  latencyMs: 0,
+  latencyCalibrated: false,
+  format: "wav",
+};
 
 export const DEFAULT_SETTINGS: Settings = {
   theme: "dark",
@@ -72,6 +113,12 @@ export function defaultData(): SavedData {
     lastChord: null,
     capo: 0,
     solo: { patterns: [true, true, false, false, false], pentatonic: false, names: true },
+    preferredVoicings: {},
+    audio: { ...DEFAULT_AUDIO },
+    routines: [],
+    metronome: { bpm: 80, beats: 4 },
+    activeProjectId: null,
+    lastBackupAt: null,
   };
 }
 
@@ -101,6 +148,46 @@ function chordIdList(value: unknown, limit: number): string[] {
   if (!Array.isArray(value)) return [];
   const ids = value.filter((v): v is string => typeof v === "string" && Boolean(parseChordId(v)));
   return [...new Set(ids)].slice(0, limit);
+}
+
+function num(value: unknown, min: number, max: number, fallback: number): number {
+  return typeof value === "number" && Number.isFinite(value) && value >= min && value <= max ? value : fallback;
+}
+
+function str(value: unknown, max = 300): string | null {
+  return typeof value === "string" && value.length <= max ? value : null;
+}
+
+function preferred(value: unknown): Record<string, string> {
+  if (!isRecord(value)) return {};
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(value)) if (parseChordId(k) && typeof v === "string" && validVoicingId(v) && v.startsWith(`${k}@`)) out[k] = v;
+  return out;
+}
+
+function audioPrefs(value: unknown): AudioPrefs {
+  const a = isRecord(value) ? value : {};
+  return {
+    deviceId: str(a.deviceId),
+    deviceLabel: str(a.deviceLabel),
+    channel: pick(a.channel, ["mix", "left", "right"], DEFAULT_AUDIO.channel),
+    gain: num(a.gain, 0.25, 4, DEFAULT_AUDIO.gain),
+    latencyMs: num(a.latencyMs, -500, 1000, DEFAULT_AUDIO.latencyMs),
+    latencyCalibrated: typeof a.latencyCalibrated === "boolean" ? a.latencyCalibrated : false,
+    format: pick(a.format, ["wav", "compressed"], DEFAULT_AUDIO.format),
+  };
+}
+
+function routines(value: unknown): RoutineItem[] {
+  if (!Array.isArray(value)) return [];
+  const out: RoutineItem[] = [];
+  for (const r of value) {
+    if (!isRecord(r) || !str(r.id, 80) || !str(r.label) || !isRecord(r.spec)) continue;
+    const spec: Record<string, string | number> = {};
+    for (const [k, v] of Object.entries(r.spec)) if ((typeof v === "string" && v.length < 200) || (typeof v === "number" && Number.isFinite(v))) spec[k] = v;
+    out.push({ id: r.id as string, label: r.label as string, spec, createdAt: num(r.createdAt, 0, 8.64e15, 0) });
+  }
+  return out.slice(0, 100);
 }
 
 /** Turn anything (parsed JSON, old saves) into well-formed data. Never throws. */
@@ -137,6 +224,15 @@ export function sanitize(raw: unknown): SavedData {
       pentatonic: typeof solo.pentatonic === "boolean" ? solo.pentatonic : base.solo.pentatonic,
       names: typeof solo.names === "boolean" ? solo.names : base.solo.names,
     },
+    preferredVoicings: preferred(raw.preferredVoicings),
+    audio: audioPrefs(raw.audio),
+    routines: routines(raw.routines),
+    metronome: {
+      bpm: Math.round(num(isRecord(raw.metronome) ? raw.metronome.bpm : undefined, 30, 260, 80)),
+      beats: Math.round(num(isRecord(raw.metronome) ? raw.metronome.beats : undefined, 1, 12, 4)),
+    },
+    activeProjectId: str(raw.activeProjectId, 80),
+    lastBackupAt: typeof raw.lastBackupAt === "string" && !Number.isNaN(Date.parse(raw.lastBackupAt)) ? raw.lastBackupAt : null,
   };
 }
 

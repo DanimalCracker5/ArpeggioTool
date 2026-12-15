@@ -1,7 +1,7 @@
 {
   "name": "Chords in a Key",
   "short_name": "Chords",
-  "description": "Pick a key, see its chords, learn accurate open and barre shapes, and track your progress.",
+  "description": "Guitar reference, practice companion and recording studio: chords in every key, barre and scale maps, CAGED, arpeggios, Jam Studio and a local practice log.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -9,9 +9,46 @@
   "background_color": "#0c0e13",
   "theme_color": "#0c0e13",
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
-    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Jam Studio",
+      "short_name": "Jam",
+      "url": "./#/practice/jam"
+    },
+    {
+      "name": "Practice",
+      "url": "./#/practice"
+    },
+    {
+      "name": "Chord library",
+      "short_name": "Library",
+      "url": "./#/library"
+    },
+    {
+      "name": "Tuner",
+      "url": "./#/practice/tuner"
+    }
   ]
 }

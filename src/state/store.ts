@@ -8,13 +8,46 @@ import { useSyncExternalStore } from "react";
 import { type Chord, chordId, type QualityId, QUALITIES } from "../theory/chords";
 import { type KeyRef, keyId, parseKeyId } from "../theory/keys";
 import { noteId, parseNoteId } from "../theory/notes";
-import { loadData, RECENT_LIMIT, type SavedData, saveData, type Settings, type SoloSettings } from "./persist";
+import { type AudioPrefs, loadData, RECENT_LIMIT, type RoutineItem, type SavedData, saveData, type Settings, type SoloSettings } from "./persist";
 
+export type Section = "library" | "explore" | "practice" | "progress";
+
+export const SECTION_DEFAULT: Readonly<Record<Section, string>> = {
+  library: "",
+  explore: "key",
+  practice: "home",
+  progress: "dashboard",
+};
+
+export interface Route {
+  section: Section;
+  /** Sub-page inside the section: "barre", "jam", "projects"… */
+  sub: string;
+}
+
+/** "#/explore/barre" → { section: "explore", sub: "barre" }. Unknown hashes fall back to the key page. */
+export function parseRoute(hash: string): Route {
+  const [section, sub] = hash.replace(/^#\/?/, "").split("/");
+  if (section === "library" || section === "explore" || section === "practice" || section === "progress") {
+    return { section, sub: sub || SECTION_DEFAULT[section] };
+  }
+  return { section: "explore", sub: "key" };
+}
+
+export function routeHash(route: Route): string {
+  return route.sub && route.sub !== SECTION_DEFAULT[route.section] ? `#/${route.section}/${route.sub}` : `#/${route.section}`;
+}
+
+/** Kept for older callers: the two original pages. */
 export type Tab = "key" | "library";
 
 export interface AppState {
   data: SavedData;
-  tab: Tab;
+  route: Route;
+  /** A practice exercise waiting to be opened by the practice section. */
+  exercise: Record<string, string | number> | null;
+  /** Something is recording: navigation asks before leaving. */
+  busy: string | null;
   /** The chord shown in the chord panel, spelled as it was picked. */
   selected: Chord | null;
   /** The shape shown for the selected chord (null = the default for the mode). */
@@ -44,7 +77,9 @@ export function chordFromRef(ref: string): Chord | null {
 function initialState(data: SavedData = loadData()): AppState {
   return {
     data,
-    tab: "key",
+    route: typeof window !== "undefined" ? parseRoute(window.location.hash) : { section: "explore", sub: "key" },
+    exercise: null,
+    busy: null,
     selected: data.lastChord ? chordFromRef(data.lastChord) : null,
     selectedVoicing: null,
     sheetOpen: false,
@@ -144,7 +179,61 @@ export const actions = {
     set({ selected: null, sheetOpen: false, selectedVoicing: null, data: { ...state.data, lastChord: null } });
   },
   setTab(tab: Tab) {
-    set({ tab });
+    actions.navigate(tab === "library" ? { section: "library", sub: "" } : { section: "explore", sub: "key" });
+  },
+  /** Go to a section/page. Updates the URL hash so Back works. */
+  navigate(route: Route, options: { replace?: boolean; force?: boolean } = {}) {
+    const next = { section: route.section, sub: route.sub || SECTION_DEFAULT[route.section] };
+    if (state.busy && !options.force && typeof window !== "undefined" && !window.confirm(`${state.busy} Leave this page anyway?`)) return false;
+    if (typeof window !== "undefined") {
+      const hash = routeHash(next);
+      if (window.location.hash !== hash) {
+        if (options.replace) window.history.replaceState(null, "", hash);
+        else window.history.pushState(null, "", hash);
+      }
+    }
+    set({ route: next });
+    return true;
+  },
+  /** Called on hashchange / popstate. */
+  syncRoute(hash: string) {
+    const next = parseRoute(hash);
+    if (next.section === state.route.section && next.sub === state.route.sub) return;
+    set({ route: next });
+  },
+  setBusy(reason: string | null) {
+    set({ busy: reason });
+  },
+  startExercise(spec: Record<string, string | number>) {
+    set({ exercise: spec });
+    actions.navigate({ section: "practice", sub: "session" });
+  },
+  clearExercise() {
+    set({ exercise: null });
+  },
+  setPreferredVoicing(chordKey: string, voicingId: string | null) {
+    const preferredVoicings = { ...state.data.preferredVoicings };
+    if (voicingId === null) delete preferredVoicings[chordKey];
+    else preferredVoicings[chordKey] = voicingId;
+    setData({ preferredVoicings });
+  },
+  updateAudio(patch: Partial<AudioPrefs>) {
+    setData({ audio: { ...state.data.audio, ...patch } });
+  },
+  saveRoutine(item: RoutineItem) {
+    setData({ routines: [item, ...state.data.routines.filter((r) => r.id !== item.id)].slice(0, 100) });
+  },
+  deleteRoutine(id: string) {
+    setData({ routines: state.data.routines.filter((r) => r.id !== id) });
+  },
+  setMetronome(patch: Partial<SavedData["metronome"]>) {
+    setData({ metronome: { ...state.data.metronome, ...patch } });
+  },
+  setActiveProject(id: string | null) {
+    setData({ activeProjectId: id });
+  },
+  markBackedUp(when = new Date()) {
+    setData({ lastBackupAt: when.toISOString() });
   },
   setSettingsOpen(open: boolean) {
     set({ settingsOpen: open });

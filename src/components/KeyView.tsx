@@ -2,11 +2,12 @@ import { useCallback, useMemo } from "react";
 import { actions, chordRef, currentKey, useApp } from "../state/store";
 import { type Chord } from "../theory/chords";
 import { diatonicChords, keyName, scaleFor } from "../theory/keys";
+import { scaleName, scalesForKey } from "../theory/scales";
 import { noteName } from "../theory/notes";
 import { ChordCard } from "./ChordCard";
 import { KeyHeader } from "./KeyHeader";
 import { KeySelector } from "./KeySelector";
-import { KeyTools } from "./KeyTools";
+import { Progressions } from "./KeyTools";
 import { Segmented } from "./Segmented";
 
 export function KeyView({ wide }: { wide: boolean }) {
@@ -75,7 +76,41 @@ export function KeyView({ wide }: { wide: boolean }) {
         </div>
       </section>
 
-      <KeyTools keyRef={key} chords={chords} wide={wide} />
+      <section className="next-steps" aria-label={`Explore ${keyName(key)}`}>
+        <h2 className="section-title">Play along in {keyName(key)}</h2>
+        <div className="next-grid">
+          <button type="button" className="next-card" onClick={() => actions.navigate({ section: "explore", sub: "scales" })}>
+            <strong>Scales to solo with</strong>
+            <span>{scalesForKey(key).slice(0, 3).map((s) => scaleName(s.scale)).join(" · ")}</span>
+          </button>
+          <button type="button" className="next-card" onClick={() => actions.navigate({ section: "explore", sub: "barre" })}>
+            <strong>Barre chords</strong>
+            <span>Where the E and A shapes fit this key</span>
+          </button>
+          <button type="button" className="next-card" onClick={() => actions.navigate({ section: "explore", sub: "caged" })}>
+            <strong>CAGED</strong>
+            <span>Each chord in five places up the neck</span>
+          </button>
+          <button type="button" className="next-card" onClick={() => actions.navigate({ section: "explore", sub: "arpeggios" })}>
+            <strong>Arpeggios</strong>
+            <span>Chord tones to aim for</span>
+          </button>
+          <button type="button" className="next-card" onClick={() => actions.navigate({ section: "explore", sub: "capo" })}>
+            <strong>Capo</strong>
+            <span>Use open shapes you already know</span>
+          </button>
+          <button type="button" className="next-card is-accent" onClick={() => actions.navigate({ section: "practice", sub: "jam" })}>
+            <strong>Jam Studio</strong>
+            <span>Loop a progression and play along</span>
+          </button>
+        </div>
+      </section>
+
+      <section className="tools card" aria-label="Common progressions">
+        <div className="tools-body">
+          <Progressions keyRef={key} chords={chords} />
+        </div>
+      </section>
     </div>
   );
 }
