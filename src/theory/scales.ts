@@ -256,3 +256,46 @@ export function scalesForKey(key: KeyRef): ScaleSuggestion[] {
 export function sameScale(a: Scale, b: Scale): boolean {
   return a.type === b.type && a.root.letter === b.root.letter && a.root.acc === b.root.acc;
 }
+
+export type ScaleDepth = "pentatonic" | "full";
+
+/** Five-note scale of the same root, for scales that live in the box patterns. */
+const COMPACT_SCALE: Partial<Record<ScaleTypeId, ScaleTypeId>> = {
+  major: "majorPentatonic",
+  majorPentatonic: "majorPentatonic",
+  majorBlues: "majorPentatonic",
+  mixolydian: "majorPentatonic",
+  naturalMinor: "minorPentatonic",
+  minorPentatonic: "minorPentatonic",
+  blues: "minorPentatonic",
+  dorian: "minorPentatonic",
+};
+
+/** Seven-note scale those five notes come from. Modes keep their own full scale. */
+const FULL_SCALE: Partial<Record<ScaleTypeId, ScaleTypeId>> = {
+  major: "major",
+  majorPentatonic: "major",
+  majorBlues: "major",
+  mixolydian: "mixolydian",
+  naturalMinor: "naturalMinor",
+  minorPentatonic: "naturalMinor",
+  blues: "naturalMinor",
+  dorian: "dorian",
+};
+
+/**
+ * The same root, shown as its pentatonic or as the full scale those notes
+ * belong to. A blues scale stays intact on the pentatonic layer so its blue
+ * note is not removed. Harmonic minor has no pentatonic partner and is unchanged.
+ */
+export function scaleAtDepth(scale: Scale, depth: ScaleDepth): Scale {
+  if (depth === "pentatonic" && (scale.type === "blues" || scale.type === "majorBlues")) return scale;
+  const type = (depth === "pentatonic" ? COMPACT_SCALE : FULL_SCALE)[scale.type];
+  if (!type || type === scale.type) return scale;
+  return { root: scale.root, type };
+}
+
+/** Minor pentatonic of this key: where the scale page starts. */
+export function homeScale(suggestions: readonly ScaleSuggestion[]): Scale {
+  return suggestions.find((s) => s.scale.type === "minorPentatonic")?.scale ?? suggestions[0].scale;
+}

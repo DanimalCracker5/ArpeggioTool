@@ -24,21 +24,30 @@ export function KeyView({ wide }: { wide: boolean }) {
 
   return (
     <div className="key-view">
-      <div className="key-top">
-        <KeySelector keyRef={key} chords={chords} />
-        <KeyHeader keyRef={key} chords={chords} wide={wide} />
-      </div>
+      <header className="key-quick-head">
+        <div>
+          <h1 className="key-title">{keyName(key)}</h1>
+          <p className="muted">{scaleFor(key, system).map((n) => noteName(n)).join(" · ")}</p>
+        </div>
+      </header>
+      <details className="reference-options">
+        <summary>Change key / Circle of fifths</summary>
+        <div className="key-top">
+          <KeySelector keyRef={key} chords={chords} />
+          <KeyHeader keyRef={key} chords={chords} wide={wide} compact />
+        </div>
+      </details>
 
       <section className="chords" aria-labelledby="chords-heading">
         <div className="section-row">
           <h2 id="chords-heading" className="section-title">
-            Chords in {keyName(key)}
+            Chords
           </h2>
           <span className="legend" aria-hidden="true">
             <i className="q-major" /> major <i className="q-minor" /> minor <i className="q-dim" /> dim
           </span>
         </div>
-        <div className="key-options">
+        <details className="reference-options key-advanced"><summary>Chord options</summary><div className="key-options">
           <Segmented
             label="Chord size"
             size="sm"
@@ -61,7 +70,7 @@ export function KeyView({ wide }: { wide: boolean }) {
               ]}
             />
           )}
-        </div>
+        </div></details>
         {key.mode === "minor" && system === "harmonic" && (
           <p className="notice">
             <strong>Harmonic minor (advanced).</strong> The 7th note is raised from {noteName(scaleFor(key, "natural")[6])} to{" "}
@@ -76,8 +85,8 @@ export function KeyView({ wide }: { wide: boolean }) {
         </div>
       </section>
 
-      <section className="next-steps" aria-label={`Explore ${keyName(key)}`}>
-        <h2 className="section-title">Play along in {keyName(key)}</h2>
+      <details className="reference-options next-steps"><summary>More ways to play in {keyName(key)}</summary>
+
         <div className="next-grid">
           <button type="button" className="next-card" onClick={() => actions.navigate({ section: "explore", sub: "scales" })}>
             <strong>Scales to solo with</strong>
@@ -104,13 +113,13 @@ export function KeyView({ wide }: { wide: boolean }) {
             <span>Loop a progression and play along</span>
           </button>
         </div>
-      </section>
+      </details>
 
-      <section className="tools card" aria-label="Common progressions">
+      <details className="reference-options tools"><summary>Common progressions</summary>
         <div className="tools-body">
           <Progressions keyRef={key} chords={chords} />
         </div>
-      </section>
+      </details>
     </div>
   );
 }

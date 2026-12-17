@@ -82,7 +82,7 @@ export function SubNav({ section, pages, label }: { section: Section; pages: Sub
           aria-current={sub === p.id ? "page" : undefined}
           onClick={(e) => {
             e.preventDefault();
-            actions.navigate({ section, sub: p.id });
+            if (actions.navigate({ section, sub: p.id })) window.scrollTo({ top: 0 });
           }}
         >
           {p.label}

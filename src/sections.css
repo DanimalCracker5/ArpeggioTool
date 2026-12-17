@@ -2036,3 +2036,312 @@ td.is-now .cell {
     gap: 4px 8px;
   }
 }
+
+/* Explore is a playing reference first; advanced controls live in disclosures. */
+.section-explore,
+.section-explore .explorer,
+.section-explore .key-view,
+.section-explore .barre-detail,
+.section-explore .barre-list {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.section-explore .explorer > *,
+.section-explore .explorer-head > *,
+.section-explore .neck-wrap,
+.section-explore .neck-card,
+.section-explore .control-row > *,
+.section-explore .reference-options,
+.section-explore .barre-family {
+  min-width: 0;
+  max-width: 100%;
+}
+.explore-navigation {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+.explore-navigation .subnav {
+  flex: 1;
+  min-width: 0;
+  overflow: visible;
+  margin: 0;
+  padding: 3px;
+  gap: 2px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.explore-navigation .subnav-link {
+  flex: 1;
+  justify-content: center;
+  min-width: 0;
+  padding: 0 5px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  font-size: 13px;
+}
+.explore-navigation .subnav-link[aria-current="page"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.explore-more {
+  flex: 0 1 auto;
+  width: 76px;
+  min-width: 0;
+  max-width: 28%;
+  min-height: 44px;
+  color: var(--text-2);
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 13px;
+  padding: 0 5px;
+}
+.explore-more:has(option:checked:not([value=""])) {
+  width: 120px;
+  color: var(--accent-strong);
+}
+.key-quick-head .key-title {
+  font-size: clamp(28px, 5vw, 38px);
+  line-height: 1.15;
+  margin-bottom: 5px;
+}
+.reference-options {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0 12px;
+  background: var(--surface);
+}
+.reference-options > summary {
+  cursor: pointer;
+  padding: 12px 0;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--text-2);
+}
+.reference-options[open] {
+  padding-bottom: 12px;
+}
+.reference-options[open] > summary {
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.key-advanced {
+  margin-bottom: 10px;
+}
+.key-advanced .key-options {
+  margin-bottom: 0;
+}
+.section-explore .key-view .section-row .section-title {
+  font-size: 16px;
+  color: var(--text);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.section-explore .chord-grid,
+.reference-chord-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.section-explore .chord-card {
+  align-items: center;
+  text-align: center;
+  padding: 8px 5px;
+  gap: 3px;
+  min-width: 0;
+}
+.section-explore .cc-top {
+  align-self: stretch;
+  padding: 0 4px;
+  min-height: 14px;
+}
+.section-explore .cc-name {
+  color: var(--q);
+  font-size: 22px;
+}
+.section-explore .cc-notes,
+.section-explore .cc-foot {
+  display: none;
+}
+.section-explore .cc-diagram {
+  max-width: 128px;
+  margin: 1px auto 0;
+}
+.reference-chord {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 9px 4px 7px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  text-align: center;
+}
+.reference-chord > strong {
+  color: var(--q);
+  font-size: 25px;
+  line-height: 1.1;
+}
+.reference-fret {
+  font-size: 13px;
+  color: var(--text);
+  font-weight: 650;
+}
+.reference-quality {
+  font-size: 12px;
+  color: var(--q);
+}
+.reference-chord > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 128px;
+}
+.reference-chord[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.barre-list {
+  display: grid;
+  gap: 12px;
+}
+.barre-family > h2 {
+  margin-bottom: 8px;
+}
+.barre-explorer > .explorer-controls > .seg {
+  width: 100%;
+}
+.barre-explorer > .explorer-controls > .seg button {
+  flex: 1;
+  min-width: 0;
+}
+.scale-select select {
+  width: 100%;
+  font-size: 17px;
+  font-weight: 650;
+  min-height: 44px;
+}
+.scale-explorer .pattern-nav .chip-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(52px, 1.3fr);
+  width: 100%;
+  gap: 5px;
+}
+.scale-explorer .pattern-nav .chip {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 5px;
+  border-radius: 10px;
+}
+.scale-explorer .neck-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.scale-explorer .neck-caption {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13px;
+}
+.scale-explorer .neck-caption strong {
+  color: var(--text);
+  font-size: 16px;
+}
+.scale-explorer .pattern-neck {
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+}
+.scale-explorer .pattern-neck .neck {
+  max-width: 100%;
+  height: auto;
+}
+.scale-explorer .pattern-neck .neck-label,
+.scale-explorer .pattern-neck .neck-fretnum {
+  font-size: 12px;
+}
+.scale-layers,
+.scale-focus {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  align-items: center;
+}
+.scale-focus {
+  display: grid;
+  gap: 8px;
+}
+.scale-explorer .explorer-lead {
+  margin: 0;
+}
+.scale-overlay {
+  display: grid;
+  gap: 10px;
+}
+.overlay-switch {
+  font-weight: 650;
+  min-height: 32px;
+}
+.neck-chord-ring {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2;
+}
+.neck-mark.is-chord-extra circle {
+  fill: var(--surface);
+  stroke: var(--text);
+  stroke-width: 2;
+  stroke-dasharray: 3 2;
+}
+.neck-mark.is-chord-extra text {
+  fill: var(--text);
+}
+.dots-legend .is-chord-ring {
+  border: 2px solid var(--text);
+  border-radius: 2px;
+  background: transparent;
+}
+.dots-legend .is-chord-extra {
+  border: 1px dashed var(--text);
+  background: transparent;
+}
+.scale-options .control-row,
+.scale-options .practice-row {
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.section-explore .seg {
+  flex-wrap: wrap;
+}
+.section-explore .seg button {
+  white-space: normal;
+}
+@media (max-width: 359px) {
+  .reference-chord-grid,
+  .section-explore .chord-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .explore-navigation .subnav-link {
+    font-size: 12px;
+  }
+}
+@media (min-width: 720px) {
+  .reference-chord-grid,
+  .section-explore .chord-grid {
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  }
+  .explore-navigation {
+    max-width: 620px;
+  }
+  .scale-explorer {
+    max-width: 740px;
+    margin-inline: auto;
+  }
+}

@@ -116,10 +116,10 @@ export function App() {
 
   // A chord opened as a phone sheet becomes the side panel on wide screens.
   useEffect(() => {
-    if (wide && sheetOpen) actions.setSheet(false);
-  }, [wide, sheetOpen]);
+    if (wide && sheetOpen && (route.section === "library" || (route.section === "explore" && !["barre", "scales"].includes(route.sub)))) actions.setSheet(false);
+  }, [wide, sheetOpen, route.section, route.sub]);
 
-  const chordContext = route.section === "library" || route.section === "explore";
+  const chordContext = route.section === "library" || (route.section === "explore" && !["barre", "scales"].includes(route.sub));
   const dockVisible = !wide && chordContext && Boolean(selected) && !sheetOpen;
   const showKeyBar = route.section !== "progress" && !(route.section === "explore" && route.sub === "key");
 
@@ -165,9 +165,9 @@ export function App() {
         </p>
       )}
       <UpdateBanner />
-      {showKeyBar && <KeyBar onPick={() => setKeyPicker(true)} />}
+      {showKeyBar && <KeyBar onPick={() => setKeyPicker(true)} compact={route.section === "explore"} />}
 
-      <div className={`layout${wide && chordContext ? "" : " is-single"}`}>
+      <div className={`layout${wide && chordContext && selected ? "" : " is-single"}`}>
         <main id="main" className="main" tabIndex={-1}>
           {route.section === "library" && <LibraryView wide={wide} />}
           {route.section === "explore" && <ExploreView wide={wide} />}
@@ -178,7 +178,7 @@ export function App() {
             <p>Created by Astral Studios LLC</p>
           </footer>
         </main>
-        {wide && chordContext && (
+        {wide && chordContext && selected && (
           <aside className="aside" aria-label="Chord details">
             <div className="aside-inner">
               <ChordPanel variant="aside" />
@@ -189,7 +189,7 @@ export function App() {
 
       {!wide && chordContext && <ChordDock />}
       <SectionNav variant="bottom" />
-      {!wide && (
+      {(!wide || !chordContext) && (
         <Sheet open={sheetOpen && Boolean(selected)} onClose={() => actions.setSheet(false)} label={selected ? `${chordName(selected)} chord` : "Chord"}>
           <ChordPanel variant="sheet" />
         </Sheet>

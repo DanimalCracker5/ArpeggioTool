@@ -9,7 +9,7 @@ import { qualityClass } from "../ChordCard";
  * The global key, always visible: the selected key, its relative, and the
  * chord being explored, each labelled so they are never confused.
  */
-export function KeyBar({ onPick }: { onPick: () => void }) {
+export function KeyBar({ onPick, compact = false }: { onPick: () => void; compact?: boolean }) {
   const keyId = useApp((s) => s.data.key);
   const selected = useApp((s) => s.selected);
   const system = useApp((s) => s.data.settings.minorSystem);
@@ -37,7 +37,7 @@ export function KeyBar({ onPick }: { onPick: () => void }) {
         <span className="keybar-label">Relative {relative.mode}</span>
         <span className="keybar-value">{keyName(relative)}</span>
       </button>
-      {selected && (
+      {selected && !compact && (
         <span className={`keybar-chord ${qualityClass(selected)}`}>
           <span className="keybar-label">Chord</span>
           <span className="keybar-value">

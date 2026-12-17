@@ -19,7 +19,7 @@ const SHORT_QUALITY: Partial<Record<QualityId, string>> = {
   maj7s5: "aug maj7",
 };
 
-export function KeyHeader({ keyRef, chords, wide }: { keyRef: KeyRef; chords: DiatonicChord[]; wide: boolean }) {
+export function KeyHeader({ keyRef, chords, wide, compact = false }: { keyRef: KeyRef; chords: DiatonicChord[]; wide: boolean; compact?: boolean }) {
   const selected = useApp((s) => s.selected);
   const system = useApp((s) => s.data.settings.minorSystem);
   const harmonic = keyRef.mode === "minor" && system === "harmonic";
@@ -35,7 +35,7 @@ export function KeyHeader({ keyRef, chords, wide }: { keyRef: KeyRef; chords: Di
   return (
     <header className="key-header">
       <div className="key-title-row">
-        <h1 className="key-title">{keyName(keyRef)}</h1>
+        {!compact && <h1 className="key-title">{keyName(keyRef)}</h1>}
         {alt && (
           <button type="button" className="chip chip-quiet" onClick={() => actions.setKey(alt)} title="Same sound, other spelling">
             or {noteName(alt.tonic)} {alt.mode}

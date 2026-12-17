@@ -187,3 +187,108 @@ describe("sections", () => {
     expect(text).toMatch(/G/);
   });
 });
+
+describe("glanceable Explore references", () => {
+  function openExplore(sub: string, key = "A-minor") {
+    window.history.replaceState(null, "", "#/explore/" + sub);
+    act(() => store.reset({ ...defaultData(), key }));
+    render(<App />);
+  }
+
+  it("starts with chords visible and the optional tools collapsed", () => {
+    openExplore("key");
+    expect(cardNames()).toEqual(["Am", "Bdim", "C", "Dm", "Em", "F", "G"]);
+    expect(document.querySelectorAll(".key-view details[open]")).toHaveLength(0);
+    expect(document.querySelectorAll(".chords .chord-diagram")).toHaveLength(7);
+  });
+
+  it("shows playable named E and A shapes without selecting a dot", () => {
+    openExplore("barre");
+    const am = screen.getByRole("button", { name: "Am, E-shaped minor, fret 5" });
+    expect(within(am).getByRole("img", { name: /E: fret 5, A: fret 7, D: fret 7, G: fret 5/ })).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "A shapes" }));
+    const dm = screen.getByRole("button", { name: "Dm, A-shaped minor, fret 5" });
+    expect(within(dm).getByRole("img", { name: /E: muted, A: fret 5, D: fret 7, G: fret 7, B: fret 6/ })).toBeTruthy();
+    fireEvent.click(dm);
+    expect(screen.getByRole("dialog", { name: "Dm barre shape" })).toBeTruthy();
+  });
+
+  it("overlays actual chord fingering onto the current pattern and keeps scale dots intact", () => {
+    openExplore("scales");
+    fireEvent.click(screen.getByRole("button", { name: "Simple" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pentatonic" }));
+    const roots = screen.getByRole("button", { name: "Roots only" });
+    if (roots.getAttribute("aria-pressed") === "true") fireEvent.click(roots);
+    fireEvent.click(screen.getByRole("button", { name: "Pattern 1" }));
+    const select = screen.getByRole("combobox", { name: "Choose a scale" });
+    fireEvent.change(select, { target: { value: "1" } }); // A minor pentatonic
+    const before = document.querySelectorAll(".pattern-neck .neck-mark").length;
+    fireEvent.click(screen.getByRole("checkbox", { name: "Show barre chords in this position" }));
+    const am = within(document.querySelector(".scale-overlay")! as HTMLElement).getByRole("button", { name: /Am E-shape/ });
+    fireEvent.click(am);
+    const ringed = [...document.querySelectorAll(".pattern-neck .neck-chord-ring, .pattern-neck .neck-mark.is-chord-extra")].map((el) => {
+      const group = el.closest(".neck-mark")!;
+      return group.getAttribute("data-string") + ":" + group.getAttribute("data-fret");
+    });
+    expect(ringed.sort()).toEqual(["0:5", "1:7", "2:7", "3:5", "4:5", "5:5"]);
+    expect(document.querySelectorAll(".pattern-neck .neck-mark").length).toBeGreaterThanOrEqual(before);
+    fireEvent.click(screen.getByRole("button", { name: "Dm A-shape, fret 5" }));
+    const extra = document.querySelector(".pattern-neck .neck-mark.is-chord-extra[data-string='4'][data-fret='6']");
+    expect(extra?.textContent).toContain("F");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Show barre chords in this position" }));
+    expect(document.querySelectorAll(".neck-chord-ring, .neck-mark.is-chord-extra")).toHaveLength(0);
+    expect(document.querySelectorAll(".pattern-neck .neck-mark")).toHaveLength(before);
+  });
+
+  it("opens on minor pentatonic pattern 1 and layers the full scale, roots, one note, and neighboring patterns", () => {
+    openExplore("scales");
+    fireEvent.click(screen.getByRole("button", { name: "Simple" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pentatonic" }));
+    const roots = screen.getByRole("button", { name: "Roots only" });
+    if (roots.getAttribute("aria-pressed") === "true") fireEvent.click(roots);
+    fireEvent.click(screen.getByRole("button", { name: "Pattern 1" }));
+    const select = screen.getByRole("combobox", { name: "Choose a scale" });
+    fireEvent.change(select, { target: { value: "1" } });
+    expect(screen.getByRole("combobox", { name: "Choose a scale" })).toHaveProperty("value", "1");
+    expect(document.querySelector(".neck-caption")!.textContent).toMatch(/A minor pentatonic/);
+    expect(document.querySelector(".neck-caption")!.textContent).toMatch(/frets 5–8/);
+    expect(document.querySelector(".pattern-neck")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Full scale" }));
+    expect(document.querySelector(".neck-caption")!.textContent).toMatch(/A natural minor/);
+    expect(document.querySelector(".neck-caption")!.textContent).toMatch(/frets 4–8/);
+    expect(document.body.textContent).toMatch(/Same notes as C major/);
+
+    fireEvent.click(screen.getByRole("button", { name: "Pentatonic" }));
+    fireEvent.click(screen.getByRole("button", { name: "Roots only" }));
+    expect([...document.querySelectorAll(".pattern-neck .neck-mark")].map((el) => `${el.getAttribute("data-string")}:${el.getAttribute("data-fret")}`).sort()).toEqual(["0:5", "2:7", "5:5"]);
+    fireEvent.click(screen.getByRole("button", { name: "Roots only" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Advanced" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Show barre chords in this position" }));
+    fireEvent.click(screen.getByRole("button", { name: "One note" }));
+    fireEvent.click(screen.getByRole("button", { name: "Note E" }));
+    const spots = (root: ParentNode) => [...root.querySelectorAll(".neck-mark")].map((el) => `${el.getAttribute("data-string")}:${el.getAttribute("data-fret")}`).sort();
+    expect(spots(document.querySelector(".pattern-neck")!)).toEqual(["1:7", "4:5"]);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Show barre chords in this position" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "One degree" }));
+    fireEvent.click(screen.getByRole("button", { name: "Degree ♭7" }));
+    expect(spots(document.querySelector(".pattern-neck")!)).toEqual(["2:5", "4:8"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "All notes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Several" }));
+    const several = document.querySelector(".neck-caption")!.textContent!;
+    expect(several).toMatch(/Pattern 1 and Pattern 2/);
+    expect(several).toMatch(/frets 5–/);
+    const end = Number(several.match(/frets 5–(\d+)/)![1]);
+    expect(end).toBeGreaterThan(8);
+
+    fireEvent.click(screen.getByRole("button", { name: "Pattern 5" }));
+    expect(document.querySelector(".neck-caption")!.textContent).toMatch(/Pattern 5/);
+    fireEvent.click(screen.getByRole("button", { name: "Simple" }));
+    expect(document.querySelector(".neck-caption")!.textContent).toMatch(/Pattern 1/);
+    expect(screen.queryByRole("button", { name: "Several" })).toBeNull();
+  });
+});

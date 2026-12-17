@@ -11,6 +11,7 @@ import { qualityClass } from "../ChordCard";
 import { ChordDiagram } from "../ChordDiagram";
 import { voicingMidis } from "../ChordPanel";
 import { Fretboard, type NeckMark } from "../Fretboard";
+import { Sheet } from "../Sheet";
 import { Segmented } from "../Segmented";
 
 const FINGER = ["", "index", "middle", "ring", "little"];
@@ -35,7 +36,7 @@ export function BarreExplorer() {
   const sound = useApp((s) => s.data.settings.sound);
   const preferred = useApp((s) => s.data.preferredVoicings);
   const key = useMemo(() => currentKey(), [keyId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [shapes, setShapes] = useState<"both" | "E" | "A">("both");
+  const [shapes, setShapes] = useState<"both" | "E" | "A">("E");
   const [quality, setQuality] = useState<"both" | "maj" | "m">("both");
   const [maxFret, setMaxFret] = useState<"12" | "15">("12");
   const [pick, setPick] = useState<string | null>(null);
@@ -44,7 +45,7 @@ export function BarreExplorer() {
   const all = useMemo(() => barrePositions(key, Number(maxFret)), [key, maxFret]);
   const shown = all.filter((p) => (shapes === "both" || p.shape === shapes) && (quality === "both" || p.quality === quality));
   const posId = (p: BarrePosition) => `${p.shape}-${p.quality}-${p.fret}`;
-  const selected = shown.find((p) => posId(p) === pick) ?? null;
+  const selected = all.find((p) => posId(p) === pick) ?? null;
   const noBarre = chordsWithoutBarre(key);
 
   const presets = presetsFor(key.mode).filter((pr) => {
@@ -87,21 +88,9 @@ export function BarreExplorer() {
       <header className="explorer-head">
         <h1 className="explorer-title">Barre chords in {keyName(key)}</h1>
         <p className="tool-lead">
-          Four shapes play every major and minor chord in the key. Each dot is where a shape’s root sits: on the low E string for E shapes,
-          on the A string for A shapes. Tap a dot to see the chord.
+          {shapes === "E" ? "Root on the low E string (6th string)." : shapes === "A" ? "Root on the A string (5th string). Mute the low E." : "E shapes start on the 6th string; A shapes start on the 5th."}
         </p>
-        <details className="explain">
-          <summary>How barre shapes work</summary>
-          <p>
-            The common beginner <strong>F chord</strong> (1-3-3-2-1-1) is an <strong>E-shaped major</strong> chord: it’s the open E chord with
-            your index finger laid across fret 1 doing the job of the nut. Lift your middle finger off the G string and the barre frets that
-            string instead, lowering the 3rd by a half step: now it’s <strong>F minor</strong>, an E-shaped minor chord.
-          </p>
-          <p>
-            Slide either shape up the neck and the chord changes with the root under your index finger. The A shapes work the same way from
-            the open A and Am chords, with the root on the 5th string. Fret 0 isn’t a barre at all: it’s the open chord the shape comes from.
-          </p>
-        </details>
+
       </header>
 
       <div className="explorer-controls">
@@ -111,11 +100,34 @@ export function BarreExplorer() {
           value={shapes}
           onChange={setShapes}
           options={[
-            { value: "both", label: "Both shapes" },
             { value: "E", label: "E shapes" },
             { value: "A", label: "A shapes" },
+            { value: "both", label: "Both" },
           ]}
         />
+      </div>
+      <div className="barre-list">
+        {(["E", "A"] as const).filter((family) => shapes === "both" || family === shapes).map((family) => (
+          <section key={family} className="barre-family">
+            {shapes === "both" && <h2 className="section-title">{family} shapes</h2>}
+            <div className="reference-chord-grid">
+              {shown.filter((p) => p.shape === family).map((p) => (
+                <button key={posId(p)} type="button" className={`reference-chord ${qualityClass(p.chord)}`} onClick={() => choose(p)}
+                  aria-label={`${chordName(p.chord)}, ${shapeDef(p.shape, p.quality).name}, ${p.open ? "open" : "fret " + p.fret}`}>
+                  <strong>{chordName(p.chord)}</strong>
+                  <span className="reference-fret">{p.open ? "Open" : `Fret ${p.fret}`}</span>
+                  <ChordDiagram voicing={p.voicing} />
+                  <span className="reference-quality">{p.quality === "maj" ? "Major" : "Minor"}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+        ))}
+        {noBarre.map((d) => <p key={d.degree} className="muted small">{chordName(d.chord)} is diminished. <button type="button" className="link" onClick={() => actions.selectChord(d.chord, { open: true })}>Other shapes</button></p>)}
+      </div>
+      <details className="reference-options">
+        <summary>Filter chords / additional frets</summary>
+        <div className="explorer-controls">
         <Segmented
           label="Chord quality"
           size="sm"
@@ -137,9 +149,10 @@ export function BarreExplorer() {
             { value: "15", label: "0–15" },
           ]}
         />
-      </div>
+        </div>
+      </details>
 
-      <div className="barre-layout">
+      <details className="reference-options"><summary>Neck position map</summary>
         <div className="barre-neck card">
           <Fretboard
             orientation="vertical"
@@ -158,9 +171,10 @@ export function BarreExplorer() {
             <span>Left column: 6th string (E shapes) · next: 5th string (A shapes)</span>
           </p>
         </div>
+      </details>
 
-        <div className="barre-detail">
-          {selected ? (
+      <Sheet open={Boolean(selected)} onClose={() => setPick(null)} label={selected ? chordName(selected.chord) + " barre shape" : "Barre shape"}>
+          {selected && (
             <article className={`card barre-card ${qualityClass(selected.chord)}`} aria-live="polite">
               <p className="cp-eyebrow">
                 <span className="cp-numeral">{selected.numeral}</span> {shapeDef(selected.shape, selected.quality).name}
@@ -205,43 +219,10 @@ export function BarreExplorer() {
                 </button>
               </div>
             </article>
-          ) : (
-            <div className="card panel-empty">
-              <p className="panel-empty-title">Tap a dot</p>
-              <p>Each dot is a chord you can play with one of the four shapes. Tap one to see its fingering and hear it.</p>
-            </div>
           )}
+      </Sheet>
 
-          <section className="card barre-list" aria-label="All positions">
-            <h3 className="section-title">Every position</h3>
-            <ul>
-              {[...new Map(shown.map((p) => [chordRef(p.chord), p.chord])).values()].map((c) => (
-                <li key={chordRef(c)} className={qualityClass(c)}>
-                  <strong>{chordName(c)}</strong>{" "}
-                  {shown
-                    .filter((p) => chordRef(p.chord) === chordRef(c))
-                    .map((p) => (
-                      <button key={posId(p)} type="button" className={`chip chip-sm${selected && posId(selected) === posId(p) ? " is-on" : ""}`} onClick={() => choose(p)}>
-                        {p.shape}-shape {p.open ? "open" : `fret ${p.fret}`}
-                      </button>
-                    ))}
-                </li>
-              ))}
-            </ul>
-            {noBarre.map((d) => (
-              <p key={d.degree} className="cp-how muted">
-                {chordName(d.chord)} ({d.numeral}) is diminished, which these four shapes can’t make.{" "}
-                <button type="button" className="link" onClick={() => actions.selectChord(d.chord, { open: true })}>
-                  See its shapes
-                </button>
-              </p>
-            ))}
-          </section>
-        </div>
-      </div>
-
-      <section className="card plan-card" aria-label="Play a progression in one area of the neck">
-        <h2 className="section-title">Stay in one area of the neck</h2>
+            <details className="reference-options plan-card"><summary>Play a progression in one area of the neck</summary>
         <p className="tool-lead">
           Mixing E and A shapes lets you change chords with tiny moves instead of sliding up and down the neck. Pick a progression:
         </p>
@@ -280,8 +261,19 @@ export function BarreExplorer() {
             </p>
           </div>
         )}
-      </section>
-
+      </details>
+        <details className="explain">
+          <summary>How barre shapes work</summary>
+          <p>
+            The common beginner <strong>F chord</strong> (1-3-3-2-1-1) is an <strong>E-shaped major</strong> chord: it’s the open E chord with
+            your index finger laid across fret 1 doing the job of the nut. Lift your middle finger off the G string and the barre frets that
+            string instead, lowering the 3rd by a half step: now it’s <strong>F minor</strong>, an E-shaped minor chord.
+          </p>
+          <p>
+            Slide either shape up the neck and the chord changes with the root under your index finger. The A shapes work the same way from
+            the open A and Am chords, with the root on the 5th string. Fret 0 isn’t a barre at all: it’s the open chord the shape comes from.
+          </p>
+        </details>
       <p className="muted small">
         Shapes: {BARRE_SHAPES.map((s) => s.name).join(" · ")}. Every diagram is note-checked against the chord before it is shown.
       </p>

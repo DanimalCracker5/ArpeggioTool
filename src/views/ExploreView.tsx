@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { currentKey, useApp } from "../state/store";
+import { actions, currentKey, useApp } from "../state/store";
 import { diatonicChords } from "../theory/keys";
 import { ArpeggioExplorer } from "../components/explore/ArpeggioExplorer";
 import { BarreExplorer } from "../components/explore/BarreExplorer";
@@ -10,7 +10,7 @@ import { KeyView } from "../components/KeyView";
 import { SubNav } from "../components/shell/Nav";
 
 export const EXPLORE_PAGES = [
-  { id: "key", label: "Keys & circle" },
+  { id: "key", label: "Chords" },
   { id: "barre", label: "Barre chords" },
   { id: "scales", label: "Scales" },
   { id: "caged", label: "CAGED" },
@@ -28,10 +28,17 @@ export function ExploreView({ wide }: { wide: boolean }) {
   const page = EXPLORE_PAGES.some((p) => p.id === sub) ? sub : "key";
   return (
     <div className="section-explore">
-      <SubNav section="explore" pages={EXPLORE_PAGES} label="Explore tools" />
+      <div className="explore-navigation">
+        <SubNav section="explore" pages={EXPLORE_PAGES.slice(0, 3)} label="Explore tools" />
+        <select aria-label="More Explore tools" className="explore-more" value={EXPLORE_PAGES.slice(3).some((p) => p.id === page) ? page : ""}
+          onChange={(e) => { if (e.target.value && actions.navigate({ section: "explore", sub: e.target.value })) window.scrollTo({ top: 0 }); }}>
+          <option value="" disabled>More</option>
+          {EXPLORE_PAGES.slice(3).map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+        </select>
+      </div>
       {page === "key" && <KeyView wide={wide} />}
-      {page === "barre" && <BarreExplorer />}
-      {page === "scales" && <ScaleExplorer />}
+      {page === "barre" && <BarreExplorer key={keyId} />}
+      {page === "scales" && <ScaleExplorer key={keyId} />}
       {page === "caged" && <CagedExplorer />}
       {page === "arpeggios" && <ArpeggioExplorer />}
       {page === "capo" && (

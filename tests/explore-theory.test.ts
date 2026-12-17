@@ -8,7 +8,7 @@ import { CIRCLE, defaultKeys, diatonicChords, keyName, type KeyRef } from "../sr
 import { mod12, noteName, parseNote, pcOf } from "../src/theory/notes";
 import { parseNumeral, PROGRESSION_PRESETS, resolveNumeral, resolvePreset } from "../src/theory/numerals";
 import { fullScaleOnNeck, hasPatterns, openPositionPattern, PATTERN_COUNT, practiceOrder, scalePattern, scalePatternOnNeck } from "../src/theory/scalePatterns";
-import { SCALE_ORDER, scaleName, scalePcs, scalesForKey, spellScale } from "../src/theory/scales";
+import { homeScale, SCALE_ORDER, scaleAtDepth, scaleName, scalePcs, scalesForKey, spellScale } from "../src/theory/scales";
 import { analyzeVoicing } from "../src/voicings/validate";
 import { beginnerChoice } from "../src/voicings/generate";
 import { TUNING } from "../src/voicings/guitar";
@@ -118,6 +118,26 @@ describe("scale patterns for every scale type and root", () => {
       }
     });
   }
+
+  it("starts a key on minor pentatonic and can fill that box out to the full scale", () => {
+    expect(scaleName(homeScale(scalesForKey(key("C", "major"))))).toBe("A minor pentatonic");
+    expect(scaleName(homeScale(scalesForKey(key("A", "minor"))))).toBe("A minor pentatonic");
+    expect(scaleName(homeScale(scalesForKey(key("B", "minor"))))).toBe("B minor pentatonic");
+    const pent = { root: parseNote("A")!, type: "minorPentatonic" as const };
+    const full = scaleAtDepth(pent, "full");
+    expect(scaleName(full)).toBe("A natural minor");
+    const box = scalePattern(full, 0)!;
+    expect(box.from).toBe(4);
+    expect(box.to).toBe(8);
+    expect(scaleAtDepth(full, "pentatonic").type).toBe("minorPentatonic");
+    expect(scaleAtDepth({ root: pent.root, type: "blues" }, "pentatonic").type).toBe("blues");
+    expect(scaleAtDepth({ root: pent.root, type: "harmonicMinor" }, "full").type).toBe("harmonicMinor");
+    const first = scalePattern(pent, 0)!;
+    const second = scalePattern(pent, 1)!;
+    const fifth = scalePattern(pent, 4)!;
+    expect(second.from).toBeLessThanOrEqual(first.to + 1);
+    expect(fifth.to).toBeLessThanOrEqual(first.from);
+  });
 
   it("A minor pentatonic pattern 1 is the classic box at fret 5", () => {
     const shape = scalePattern({ root: parseNote("A")!, type: "minorPentatonic" }, 0)!;

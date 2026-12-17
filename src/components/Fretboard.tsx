@@ -17,7 +17,8 @@ export type MarkKind =
   | "hidden"
   | "major"
   | "minor"
-  | "dim";
+  | "dim"
+  | "chord-extra";
 
 export interface NeckMark {
   string: number;
@@ -31,6 +32,7 @@ export interface NeckMark {
   active?: boolean;
   /** Drawn as a selected marker (ring). */
   selected?: boolean;
+  chordOverlay?: boolean;
 }
 
 /** Color role of a chord tone: root, 3rd (or what replaces it), 5th, 7th, extensions. */
@@ -101,6 +103,7 @@ function Mark({ m, x, y, r, fontSize }: { m: NeckMark; x: number; y: number; r: 
       {m.title ? <title>{m.title}</title> : null}
       {m.active ? <circle className="neck-pulse" cx={x} cy={y} r={radius + 4} /> : null}
       <circle cx={x} cy={y} r={radius} />
+      {m.chordOverlay && <rect className="neck-chord-ring" x={x - radius - 3} y={y - radius - 3} width={2 * radius + 6} height={2 * radius + 6} rx={5} />}
       {m.label && !SMALL.has(m.kind) ? (
         <text x={x} y={y} textAnchor="middle" dominantBaseline="central" fontSize={m.label.length > 2 ? fontSize - 1.5 : fontSize}>
           {m.label}
@@ -120,16 +123,16 @@ function HorizontalNeck({ marks, frets = 15, from = 0, range, muted = [], onTap,
   const first = Math.max(1, from);
   const cells = Math.max(1, frets - first + 1);
   const labelW = 20;
-  const openW = from === 0 ? 26 : 6;
-  const available = Math.max(0, (wrapWidth || 340) - labelW - openW - 6);
+  const openW = from === 0 ? 30 : 6;
+  const available = Math.max(0, (wrapWidth || 310) - labelW - openW - 6);
   const fretW = Math.max(minFretWidth, available / cells);
-  const stringGap = 24;
-  const neckTop = 8;
+  const stringGap = className === "pattern-neck" ? 34 : 24;
+  const neckTop = 17;
   const neckBottom = neckTop + stringGap * 5;
   const width = Math.floor(labelW + openW + fretW * cells + 4);
-  const height = neckBottom + 26;
-  const r = Math.min(11, fretW * 0.4);
-  const fontSize = r >= 10 ? 10 : 9;
+  const height = neckBottom + 30;
+  const r = Math.min(className === "pattern-neck" ? 13 : 11, fretW * 0.36);
+  const fontSize = r >= 12 ? 12 : r >= 10 ? 10 : 9;
   const yOf = (string: number) => neckTop + (5 - string) * stringGap;
   /** x of the wire on the high side of `fret`. */
   const wireX = (fret: number) => labelW + openW + (fret - first + 1) * fretW;
