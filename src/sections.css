@@ -246,9 +246,12 @@ code {
   left: 0;
   right: 0;
   bottom: 0;
+  height: calc(var(--bottom-nav) + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  align-items: center;
   justify-content: space-around;
-  padding: 4px max(6px, env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
-  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  padding: 0 max(6px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(6px, env(safe-area-inset-left));
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
   backdrop-filter: saturate(1.6) blur(14px);
   -webkit-backdrop-filter: saturate(1.6) blur(14px);
   border-top: 1px solid var(--line);
@@ -273,10 +276,10 @@ code {
   padding-bottom: calc(var(--bottom-nav) + 24px + env(safe-area-inset-bottom));
 }
 .app.has-dock {
-  padding-bottom: calc(var(--bottom-nav) + 128px + env(safe-area-inset-bottom));
+  padding-bottom: calc(var(--bottom-nav) + 96px + env(safe-area-inset-bottom));
 }
 .dock {
-  bottom: calc(var(--bottom-nav) + 8px + env(safe-area-inset-bottom));
+  bottom: calc(var(--bottom-nav) + 12px + env(safe-area-inset-bottom));
 }
 @media (min-width: 1024px) {
   .section-nav.is-top {
@@ -308,6 +311,8 @@ code {
   scrollbar-width: none;
   margin: 0 -16px 14px;
   padding: 2px 16px;
+  min-width: 0;
+  max-width: none;
 }
 .subnav::-webkit-scrollbar {
   display: none;
@@ -459,6 +464,18 @@ code {
 .explorer {
   display: grid;
   gap: 14px;
+  min-width: 0;
+  max-width: 100%;
+}
+.explorer > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.section-explore,
+.section-library,
+.section-practice {
+  min-width: 0;
+  max-width: 100%;
 }
 .explorer.card {
   padding: 16px;
@@ -484,8 +501,10 @@ code {
   align-items: center;
 }
 .neck-card {
-  padding: 12px;
+  padding: 12px 10px 10px;
   overflow: hidden;
+  min-width: 0;
+  max-width: 100%;
 }
 .neck-caption {
   margin-top: 6px;
@@ -583,13 +602,144 @@ code {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+.pattern-nav .chip-row {
+  flex: 1;
+  margin: 0;
+  padding: 2px 0;
 }
 .practice-row {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+.play-tempo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+.play-tempo .tempo {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+.play-tempo .tempo input[type="range"] {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+.scale-spelling {
+  margin: 0;
+  font-size: 15px;
+  color: var(--text);
+  letter-spacing: 0.04em;
+}
+.scale-spelling span {
+  color: var(--text-3);
+  letter-spacing: 0;
+  font-size: 13.5px;
+}
+
+@media (max-width: 719px) {
+  .layout {
+    padding-top: 8px;
+  }
+  .keybar {
+    margin-top: 8px;
+  }
+  .scale-explorer {
+    gap: 6px;
+  }
+  .scale-explorer .explorer-controls {
+    gap: 6px;
+  }
+  .scale-explorer .explorer-head {
+    gap: 2px;
+  }
+  .scale-explorer .explorer-title {
+    font-size: 20px;
+  }
+  .section-explore .subnav {
+    margin-bottom: 8px;
+  }
+  .scale-explorer .neck-card {
+    order: 1;
+  }
+  .scale-explorer .scale-modes {
+    order: 2;
+  }
+  .scale-explorer .practice-row {
+    order: 3;
+  }
+  .scale-explorer .explain {
+    order: 5;
+  }
+  .scale-explorer .control-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .scale-explorer .control-row .seg {
+    display: flex;
+    width: 100%;
+  }
+  .scale-explorer .control-row .seg button {
+    flex: 1;
+    min-height: 32px;
+    padding-left: 8px;
+    padding-right: 8px;
+    font-size: 13px;
+  }
+  .scale-explorer .neck-card {
+    padding-bottom: 8px;
+  }
+  .scale-explorer .dots-legend {
+    margin-top: 4px;
+  }
+  .scale-explorer .practice-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .scale-explorer .practice-row > .btn,
+  .scale-explorer .play-tempo {
+    width: 100%;
+  }
+  .scale-explorer .practice-row > .chip {
+    align-self: flex-start;
+  }
+  .scale-explorer .play-tempo {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .scale-explorer .tool-lead {
+    overflow-wrap: anywhere;
+  }
+  .pattern-nav .icon-btn {
+    width: 32px;
+    height: 32px;
+  }
+  .pattern-nav .chip {
+    min-height: 32px;
+  }
+  .pattern-nav .chip-round {
+    min-width: 32px;
+  }
+  .chip-row {
+    mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 14px), transparent);
+    -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 14px), transparent);
+  }
+  .pattern-nav .chip-row {
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
 }
 .tempo {
   display: flex;

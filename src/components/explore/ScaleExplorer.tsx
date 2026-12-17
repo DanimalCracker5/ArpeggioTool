@@ -138,9 +138,9 @@ export function ScaleExplorer() {
     <div className="explorer scale-explorer">
       <header className="explorer-head">
         <h1 className="explorer-title">{scaleName(scale)}</h1>
-        <p className="tool-lead">
-          {type.blurb} Notes: <strong>{spelled.map((n) => noteName(n.note)).join(" ")}</strong>
-          {inKey ? ` · fits ${keyName(key)}` : ""}
+        <p className="scale-spelling">
+          <strong>{spelled.map((n) => noteName(n.note)).join(" ")}</strong>
+          {inKey ? <span> · fits {keyName(key)}</span> : null}
         </p>
       </header>
 
@@ -186,30 +186,31 @@ export function ScaleExplorer() {
             </label>
           </div>
         )}
-        <div className="control-row">
-          <Segmented
-            label="Display"
-            value={effectiveView}
-            onChange={setView}
-            options={[
-              { value: "neck", label: "Whole neck" },
-              { value: "pattern", label: "One pattern" },
-              { value: "multi", label: "Several" },
-            ]}
-          />
-          <Segmented
-            label="Dot labels"
-            size="sm"
-            value={labels}
-            onChange={setLabels}
-            options={[
-              { value: "notes", label: "Notes" },
-              { value: "degrees", label: "1 ♭3 5" },
-              { value: "fingers", label: "Fingers" },
-            ]}
-          />
-        </div>
       </section>
+
+      <div className="control-row scale-modes">
+        <Segmented
+          label="Display"
+          value={effectiveView}
+          onChange={setView}
+          options={[
+            { value: "neck", label: "Whole neck" },
+            { value: "pattern", label: "One pattern" },
+            { value: "multi", label: "Several" },
+          ]}
+        />
+        <Segmented
+          label="Dot labels"
+          size="sm"
+          value={labels}
+          onChange={setLabels}
+          options={[
+            { value: "notes", label: "Notes" },
+            { value: "degrees", label: "1 ♭3 5" },
+            { value: "fingers", label: "Fingers" },
+          ]}
+        />
+      </div>
 
       {!patterns && (
         <p className="notice">
@@ -278,7 +279,8 @@ export function ScaleExplorer() {
           marks={marks}
           from={from}
           frets={to}
-          minFretWidth={effectiveView === "pattern" ? 44 : 30}
+          fitWidth={effectiveView === "pattern"}
+          minFretWidth={effectiveView === "pattern" ? 28 : 30}
           focusFret={effectiveView === "pattern" ? undefined : 1}
           ariaLabel={`${scaleName(scale)}${effectiveView === "pattern" ? `, ${patternLabel(activePattern)}` : ""}. ${marks.filter((m) => m.kind !== "hidden").length} notes shown${
             marks.some((m) => m.kind === "hidden") ? `; ${marks.filter((m) => m.kind === "hidden").length} other scale notes drawn faint` : ""
@@ -317,7 +319,7 @@ export function ScaleExplorer() {
             </button>
           )}
           {sound && (
-            <>
+            <div className="play-tempo">
               <button type="button" className="btn btn-primary" onClick={() => (player.playing ? player.stop() : player.play(order.map((n) => n.midi), bpm))}>
                 {player.playing ? "■ Stop" : "▶ Up and down"}
               </button>
@@ -325,7 +327,7 @@ export function ScaleExplorer() {
                 <span>{bpm} bpm</span>
                 <input type="range" min={40} max={200} step={5} value={bpm} onChange={(e) => setBpm(Number(e.target.value))} aria-label="Playback tempo" />
               </label>
-            </>
+            </div>
           )}
           <button
             type="button"
@@ -346,6 +348,7 @@ export function ScaleExplorer() {
 
       <details className="explain">
         <summary>How the patterns are numbered</summary>
+        <p>{type.blurb}</p>
         <p>{PATTERN_NUMBERING_NOTE}</p>
         <p>
           Fingers: one finger per fret, index finger on the fret shown. “↔” marks a note where a finger reaches one fret outside its spot.

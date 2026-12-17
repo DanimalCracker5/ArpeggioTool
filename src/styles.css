@@ -374,15 +374,11 @@ h3 {
   margin: 0 -14px;
   padding: 2px 14px;
   scroll-padding: 14px;
+  min-width: 0;
+  max-width: 100%;
 }
 .chip-row::-webkit-scrollbar {
   display: none;
-}
-@media (max-width: 719px) {
-  .chip-row {
-    mask-image: linear-gradient(90deg, #000 88%, transparent);
-    -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent);
-  }
 }
 @media (min-width: 720px) {
   .chip-row {
@@ -1053,6 +1049,13 @@ h3 {
   overflow-x: auto;
   scrollbar-width: thin;
   -webkit-overflow-scrolling: touch;
+  min-width: 0;
+  max-width: 100%;
+}
+.neck-wrap.is-fit {
+  display: flex;
+  justify-content: center;
+  overflow-x: hidden;
 }
 .neck {
   display: block;
@@ -1814,16 +1817,16 @@ h3 {
   bottom: calc(10px + env(safe-area-inset-bottom));
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   max-width: 620px;
   margin: 0 auto;
   padding: 8px 8px 8px 10px;
-  border-radius: 22px;
+  border-radius: 18px;
   border: 1px solid var(--line-2);
   background: var(--glass);
   backdrop-filter: saturate(1.6) blur(16px);
   -webkit-backdrop-filter: saturate(1.6) blur(16px);
-  box-shadow: 0 16px 40px -10px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 8px 20px -14px rgba(0, 0, 0, 0.8);
   animation: rise 0.28s ease-out;
 }
 .dock-main {
@@ -1839,7 +1842,7 @@ h3 {
 }
 .dock-diagram {
   flex: none;
-  width: 78px;
+  width: 56px;
 }
 .dock-diagram svg {
   width: 100%;
@@ -1851,14 +1854,16 @@ h3 {
   min-width: 0;
 }
 .dock-name {
-  font-size: 24px;
+  font-size: 20px;
   font-weight: 800;
   letter-spacing: -0.03em;
-  line-height: 1.05;
+  line-height: 1.1;
 }
-.dock-quality {
+.dock-name small {
+  margin-left: 6px;
   font-size: 12px;
   font-weight: 650;
+  letter-spacing: 0;
   color: var(--q);
 }
 .dock-notes {
@@ -1873,9 +1878,13 @@ h3 {
   text-overflow: ellipsis;
 }
 .dock-actions {
-  display: grid;
-  gap: 6px;
-  justify-items: center;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.dock-actions .icon-btn {
+  width: 36px;
+  height: 36px;
 }
 
 /* ---------- Sheet ---------- */

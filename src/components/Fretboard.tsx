@@ -54,6 +54,8 @@ interface Props {
   ariaLabel: string;
   /** Minimum fret width (horizontal) before the neck scrolls sideways. */
   minFretWidth?: number;
+  /** Fit every fret in the container. Used for a short pattern so the shape is not cut off. */
+  fitWidth?: boolean;
   /** Scroll so this fret is in view. */
   focusFret?: number;
   /** How many frets past focusFret should also be visible. */
@@ -115,21 +117,23 @@ function Mark({ m, x, y, r, fontSize }: { m: NeckMark; x: number; y: number; r: 
   );
 }
 
-function HorizontalNeck({ marks, frets = 15, from = 0, range, muted = [], onTap, ariaLabel, minFretWidth = 30, focusFret, focusSpan = 3, className }: Props) {
+function HorizontalNeck({ marks, frets = 15, from = 0, range, muted = [], onTap, ariaLabel, minFretWidth = 30, fitWidth = false, focusFret, focusSpan = 3, className }: Props) {
   const [wrapRef, wrapWidth] = useWidth<HTMLDivElement>();
   const first = Math.max(1, from);
   const cells = Math.max(1, frets - first + 1);
-  const labelW = 20;
-  const openW = from === 0 ? 26 : 6;
-  const available = Math.max(0, (wrapWidth || 340) - labelW - openW - 6);
-  const fretW = Math.max(minFretWidth, available / cells);
-  const stringGap = 24;
-  const neckTop = 8;
+  const labelW = 22;
+  const openW = from === 0 ? 26 : 8;
+  const available = Math.max(0, (wrapWidth || (fitWidth ? 300 : 340)) - labelW - openW - 8);
+  // Cap pattern frets so a short shape stays readable on a wide screen instead of stretching edge to edge.
+  const fretW = fitWidth ? Math.min(68, Math.max(22, available / cells)) : Math.max(minFretWidth, available / cells);
+  // Short patterns get air between strings so a note on every string does not become one blob.
+  const stringGap = cells <= 8 ? 28 : 26;
+  const r = Math.min(12, fretW * 0.34, (stringGap - 8) / 2);
+  const fontSize = r >= 11 ? 11 : 9.5;
+  const neckTop = Math.ceil(r + 6);
   const neckBottom = neckTop + stringGap * 5;
   const width = Math.floor(labelW + openW + fretW * cells + 4);
   const height = neckBottom + 26;
-  const r = Math.min(11, fretW * 0.4);
-  const fontSize = r >= 10 ? 10 : 9;
   const yOf = (string: number) => neckTop + (5 - string) * stringGap;
   /** x of the wire on the high side of `fret`. */
   const wireX = (fret: number) => labelW + openW + (fret - first + 1) * fretW;
@@ -160,7 +164,7 @@ function HorizontalNeck({ marks, frets = 15, from = 0, range, muted = [], onTap,
   const rangeX0 = range ? (range[0] === 0 && from === 0 ? labelW + 2 : wireX(Math.max(first, range[0]) - 1)) : 0;
 
   return (
-    <div className={`neck-wrap ${className ?? ""}`} ref={wrapRef}>
+    <div className={`neck-wrap${fitWidth ? " is-fit" : ""} ${className ?? ""}`} ref={wrapRef}>
       <svg className={`neck${onTap ? " is-tappable" : ""}`} width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={ariaLabel} onClick={handleClick}>
         <rect className="neck-wood" x={labelW + openW} y={neckTop - 6} width={fretW * cells} height={stringGap * 5 + 12} rx={4} />
         {range && range[1] >= first - (from === 0 ? 1 : 0) && (

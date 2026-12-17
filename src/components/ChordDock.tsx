@@ -26,8 +26,10 @@ export function ChordDock() {
       <button type="button" className="dock-main" onClick={() => actions.setSheet(true)} aria-label={`Open ${name} details`}>
         <span className="dock-diagram">{voicing && <ChordDiagram voicing={voicing} />}</span>
         <span className="dock-text">
-          <span className="dock-name">{name}</span>
-          <span className="dock-quality">{QUALITIES[chord.quality].name}</span>
+          <span className="dock-name">
+            {name}
+            <small>{QUALITIES[chord.quality].name}</small>
+          </span>
           <span className="dock-notes">{chordTones(chord).map((t) => noteName(t.note)).join(" · ")}</span>
           <span className="dock-shape">{voicing ? voicing.label : ""}</span>
         </span>
